@@ -1,0 +1,132 @@
+#panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 14px;
+  background: var(--dark);
+  color: white;
+}
+
+#panel[data-mode="day"] { width: 364px }
+#panel button:hover { background: #ffffff12 }
+#panel .fine { color: var(--faint) }
+#panel .line, #panel .section, #panel #foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#panel .line { height: 68px; padding: 0 5px; border-bottom: 1px solid #ffffff14 }
+#panel #brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  letter-spacing: -.25px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#panel #brand svg { color: var(--green); width: 26px; height: 26px; stroke-width: 2 }
+#panel .icon { color: #c4cbd0 }
+#panel .line .actions { gap: 4px }
+#panel .section { padding: 18px 7px 10px; font-size: 13px; color: var(--faint) }
+#panel #status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  max-width: 80%;
+  min-width: 0;
+  color: #e2e8e6;
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+#panel #status.on { color: var(--green) }
+#panel .dot {
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+#panel #tasks {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #58605f transparent;
+  padding: 3px;
+}
+#panel .task {
+  width: 100%;
+  display: flex;
+  gap: 11px;
+  justify-content: start;
+  padding: 9px 10px;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  min-height: 54px;
+  margin-bottom: 3px;
+}
+#panel .task:focus-visible { outline-offset: -2px }
+#panel .mark {
+  width: 36px;
+  min-width: 36px;
+  height: 34px;
+  text-align: center;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  letter-spacing: .35px;
+  font-size: 10.5px;
+  font-weight: 750;
+  color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 14%, transparent);
+  border-radius: 8px;
+}
+#panel .label { font-weight: 500; font-size: 14px; flex: 1 }
+#panel .task .num { font-size: 13px; color: #c5cccf }
+#panel .action { color: #a7afb3; display: flex }
+#panel .action svg { height: 14px; width: 14px; fill: currentColor; stroke-width: 1.5 }
+#panel .task.active, #panel .task.active:hover { background: #c2f79b12; border-color: #c1fa9940 }
+#panel .active .num, #panel .active .action { color: var(--green) }
+#panel #foot { border-top: 1px solid #ffffff18; padding: 16px 6px 19px; gap: 8px }
+#panel #total { font-weight: 550; font-size: 24px; line-height: 1.2; letter-spacing: .35px }
+#panel #foot div { text-align: right }
+#panel #add {
+  background: var(--green);
+  padding: 11px 15px;
+  border-radius: 10px;
+  color: #1b311e;
+  font-size: 14px;
+  font-weight: 650;
+}
+#panel #add:hover { background: #d6ffb5 }
+#panel .announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+#panel[data-mode="rail"] { padding: 0 5px }
+#panel[data-mode="rail"] :is(#brand, .section, .label, .num, #expand, .addword, #foot div) {
+  display: none;
+}
+#panel[data-mode="rail"] :is(.task, #foot, .line) {
+  justify-content: center;
+  padding-inline: 0;
+}
+#panel[data-mode="rail"] .task { flex-direction: column; position: relative }
+#panel[data-mode="rail"] .active .action {
+  position: absolute;
+  background: var(--green);
+  color: var(--ink);
+  border-radius: 50%;
+  padding: 3px;
+  bottom: 2px;
+  right: 1px;
+}
+#panel[data-mode="rail"] .action svg { width: 10px; height: 10px }
+#panel[data-mode="rail"] .task:not(.active) .action { display: none }
+#newTask #keep { overflow-wrap: anywhere }

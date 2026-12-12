@@ -1,0 +1,26 @@
+{
+  "name": "time-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "^22.12.0 || >=24.0.0" },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build:web": "npm run check && vite build",
+    "build": "npm run build:web && cargo build --manifest-path src-tauri/Cargo.toml --release --locked",
+    "start": "npm run build:web && cargo run --manifest-path src-tauri/Cargo.toml --release --locked",
+    "test": "npm run build:web && node --experimental-strip-types --test tests/*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml --release --locked",
+    "lint:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --manifest-path src-tauri/Cargo.toml --release --locked --all-targets -- -D warnings"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  }
+}

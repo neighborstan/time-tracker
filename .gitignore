@@ -1,0 +1,14 @@
+/node_modules/
+/dist/
+/src-tauri/target/
+/src-tauri/gen/schemas/
+*.log
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.env
+.env.*
+!.env.example
+.idea/
+.DS_Store
+Thumbs.db
