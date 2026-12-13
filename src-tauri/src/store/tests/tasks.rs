@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use super::*;
 use crate::model::{ExpectedDay, RemovalDay, RemovalPreview};
 use chrono::{DateTime, Local, TimeZone};

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { jiraKey } from '../shared/jira'
 import { initials, type Snapshot, type Task } from '../model'

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 const stripKey = 'journal.stripExpanded'
 
 type Profile = Pick<Window, 'localStorage'>

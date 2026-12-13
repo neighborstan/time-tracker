@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 const dayMs = 86_400_000
 const label = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'long' })
 const month = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', month: 'long' })

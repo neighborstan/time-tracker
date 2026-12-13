@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chooseColor, color, colorName, presets, toneCount } from '../../src/shared/taskColors.ts'

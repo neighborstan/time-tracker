@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 #[cfg(windows)]
 use super::Shared;
 use crate::store::Store;

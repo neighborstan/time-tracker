@@ -100,3 +100,7 @@ npm run lint:rust
 ```
 
 </details>
+
+## Лицензия
+
+[Mozilla Public License 2.0](LICENSE)

@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
 #taskConfirmation {
   width: min(390px, calc(100vw - 20px));
   max-width: none;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'

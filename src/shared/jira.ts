@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 export function jiraKey(name: string): string | null {
   return name.match(/^[A-Z][A-Z0-9_]*-\d+(?=\s|$)/)?.[0] ?? null
 }

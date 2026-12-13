@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { useCallback, useEffect, useRef, useState } from 'react'

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import type { Action, Task } from '../model'
 
 export interface RemovalPreview {

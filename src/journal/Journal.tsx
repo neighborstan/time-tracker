@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DayNavigation } from './DayNavigation'
 import { ArchiveTag, TaskReport } from './report/TaskReport'

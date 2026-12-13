@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Recovery } from '../model'
 import { duration } from '../model'

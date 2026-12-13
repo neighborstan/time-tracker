@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use crate::model::{Action, Day, Snapshot};
 use rusqlite::{Connection, ErrorCode, OptionalExtension, TransactionBehavior};
 use std::{path::Path, time::Duration};

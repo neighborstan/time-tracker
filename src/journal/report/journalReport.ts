@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import { dateLabel } from '../journalDates.ts'
 import { duration, type Entry, type JournalDay, type Snapshot, type Task } from '../../model.ts'
 import { jiraKey } from '../../shared/jira.ts'

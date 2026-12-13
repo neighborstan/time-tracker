@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use super::Shared;
 use std::{path::Path, sync::atomic::Ordering};
 use tauri::{

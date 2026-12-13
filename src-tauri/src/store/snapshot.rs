@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use super::{recovery, storage_error};
 use crate::model::{Day, Entry, Recovery, Snapshot, Task};
 use rusqlite::{params, Connection};

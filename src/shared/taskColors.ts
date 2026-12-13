@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 const anchors = [
   ['#ef9fbb', '#db5686', 'Розовый'],
   ['#ffa4a3', '#d35060', 'Коралловый'],

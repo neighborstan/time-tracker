@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import { useLayoutEffect, useRef, useState } from 'react'
 import { duration, type Mode, type Snapshot } from '../model'
 import { ManageRow, TimerRow } from './PanelRows'

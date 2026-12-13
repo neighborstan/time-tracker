@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import { useLayoutEffect, useRef, useState } from 'react'
 import { groupTasks, type JournalRow, type TaskGroup } from './journalReport'
 import { countLabel, duration } from '../../model'

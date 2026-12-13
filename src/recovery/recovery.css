@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
 #recovery {
   width: min(342px, calc(100vw - 22px));
   max-width: none;

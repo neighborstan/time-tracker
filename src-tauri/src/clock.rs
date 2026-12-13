@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use crate::model::Day;
 use chrono::{DateTime, Local, NaiveDate, TimeDelta, TimeZone};
 

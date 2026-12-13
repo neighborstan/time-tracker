@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use super::{broadcast, Signal};
 use std::cell::RefCell;
 use tauri::{AppHandle, Manager, WebviewWindow};

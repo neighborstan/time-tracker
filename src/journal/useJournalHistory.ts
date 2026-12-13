@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import { invoke } from '@tauri-apps/api/core'
 import { useCallback, useEffect, useReducer, useState } from 'react'
 import { daysBetween } from './journalDates'

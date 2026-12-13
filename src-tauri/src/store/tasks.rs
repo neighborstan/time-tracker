@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use super::{intervals, recovery, storage_error, Store};
 use crate::clock;
 use crate::model::{Day, ExpectedDay, RemovalDay, RemovalPreview};

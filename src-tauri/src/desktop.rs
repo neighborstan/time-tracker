@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use crate::{
     clock,
     model::{Action, JournalDay, RemovalPreview, Snapshot},

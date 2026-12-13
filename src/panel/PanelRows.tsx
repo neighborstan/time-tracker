@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import { memo } from 'react'
 import { duration, initials, recordCount, type Action, type Task } from '../model'
 import { color } from '../shared/taskColors'

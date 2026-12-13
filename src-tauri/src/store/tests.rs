@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use super::*;
 use rusqlite::trace::{TraceEvent, TraceEventCodes};
 use std::sync::{Arc, Barrier};

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Copy, Clone, Serialize, PartialEq, Eq)]

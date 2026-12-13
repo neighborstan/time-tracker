@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 import { invoke } from '@tauri-apps/api/core'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { localDate } from '../shared/dates'

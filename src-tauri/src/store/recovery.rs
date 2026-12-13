@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use super::{storage_error, Store};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 
