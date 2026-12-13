@@ -1,0 +1,137 @@
+.task-report {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  container-type: inline-size;
+  --detail-bg: #f6f8fa;
+  --jira: 96px;
+  --total: 82px;
+}
+
+.report-scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  min-height: 0;
+  flex: 1;
+}
+.report-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
+.report-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--jira);
+  gap: 10px;
+  align-items: center;
+}
+.report-labels {
+  grid-template-columns: minmax(0, 1fr) var(--total) var(--jira);
+  font-size: 12px;
+  color: var(--muted);
+  flex: none;
+  padding: 7px 0 3px;
+}
+.report-labels span:nth-child(2) { text-align: right }
+.report-labels span:last-child { text-align: center }
+
+.report-group { border-bottom: 1px solid #edf0f2 }
+.report-group:last-child { border-bottom: none }
+.report-group:has([aria-expanded=true].report-task) {
+  background: var(--detail-bg);
+  border-radius: 9px;
+}
+
+.report-task, .report-heading {
+  min-width: 0;
+  height: 36px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 550;
+  text-align: left;
+}
+.report-task:focus-visible, .report-heading:focus-visible { outline-offset: -2px }
+.report-task svg { width: 16px; height: 16px; color: var(--muted) }
+.report-task[aria-expanded=true] svg { rotate: 90deg }
+.report-name { flex: 1; display: flex; gap: 6px; align-items: center; min-width: 0 }
+.report-key {
+  padding: 1px 5px;
+  max-width: 45%;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background: #eaf0f5;
+  color: #465768;
+  font-size: 11px;
+  font-weight: 500;
+}
+.report-key:only-child { max-width: 100% }
+.report-size { font-weight: 400; font-size: 12px; color: var(--muted); white-space: nowrap }
+.report-total {
+  flex: none;
+  width: var(--total);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.report-total .dot { width: 6px; height: 6px; color: var(--accent) }
+.report-preview { padding: 0 2px 3px 22px }
+.report-preview .report-periods { border-left: 2px solid }
+.report-periods {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 13px;
+}
+.report-periods :is(th, td) { height: 23px; padding: 0 14px; text-align: center }
+.report-periods :is(th, td):first-child { text-align: left }
+.report-periods :is(th, td):last-child { text-align: right }
+.report-periods th { font-size: 12px; font-weight: 400; color: var(--muted) }
+.report-period td:last-child { font-weight: 600 }
+.report-detail { flex: none; height: 48px }
+.report-all thead { position: sticky; top: 0; background: var(--detail-bg) }
+.report-all td { height: 32px; border-bottom: 1px solid var(--line) }
+.report-all :is(th, td) { padding: 0 22px }
+.report-footer {
+  flex: none;
+  min-height: 55px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.report-back, .report-more {
+  color: var(--secondary);
+  height: 31px;
+  padding: 0 7px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 7px;
+}
+.report-more { margin-left: 5px; height: 29px }
+.report-heading svg, .report-back svg, .report-more svg {
+  color: var(--muted);
+  width: 16px;
+  height: 16px;
+}
+
+@container (max-width: 490px) {
+  .report-size { display: none }
+  .report-row { gap: 6px }
+  .report-task, .report-heading { gap: 5px; font-size: 13px; height: 39px }
+  .report-periods :is(th, td) { padding: 0 8px }
+  .report-preview { padding-left: 12px }
+}
+@container (max-width: 390px) {
+  .report-row { --jira: 78px; --total: 62px }
+  .report-total, .report-footer, .report-periods { font-size: 12px }
+  .report-name { flex-direction: column; align-items: start; gap: 0 }
+  .report-name .cut { max-width: 100% }
+  .report-key { font-size: 10px }
+  .report-jira { padding: 0 5px; gap: 3px; font-size: 12px }
+  .report-total .dot { width: 4px; height: 4px }
+  .report-periods :is(th, td) { padding: 0 4px }
+  .report-preview { padding-left: 5px }
+}
+@media (max-height: 490px) {
+  .report-footer { min-height: 43px }
+  .report-detail { height: 39px }
+}

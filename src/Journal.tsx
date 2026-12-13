@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DayNavigation } from './DayNavigation'
+import { TaskReport } from './TaskReport'
+import { clock, localSeconds, rowsForDay, type JournalRow } from './journalReport'
 import { dateLabel, localDate } from './journalDates'
 import { useJournalDay, type JournalDay } from './useJournalHistory'
 import type { Action, Entry, Snapshot } from './model'
@@ -10,6 +12,8 @@ interface Props {
   snapshot: Snapshot
   selectedDate: string | null
   selectDate: (date: string | null) => void
+  byTask: boolean
+  setByTask: (value: boolean) => void
   expanded: boolean
   toggleStrip: () => void
   send: (action: Action) => Promise<boolean>
@@ -18,15 +22,6 @@ interface Props {
 
 const hour = 3600
 const quarter = 15 * 60
-
-function localSeconds(timestamp: number) {
-  const date = new Date(timestamp * 1000)
-  return date.getHours() * hour + date.getMinutes() * 60 + date.getSeconds()
-}
-
-function clock(timestamp: number) {
-  return duration(localSeconds(timestamp))
-}
 
 function localEnd(seconds: number, original: number) {
   if (!Number.isInteger(seconds)) return null
@@ -49,6 +44,8 @@ function gapLabel(seconds: number) {
 }
 
 const paths = {
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1',
+  layers: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
   lock: 'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3',
   calendar: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15h6',
   retry: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
@@ -62,31 +59,16 @@ function Icon({ name }: { name: keyof typeof paths }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths[name]} /></svg>
 }
 
-function rowsForDay({ day, entries }: JournalDay, tasks: Snapshot['tasks']) {
-  const names = new Map(tasks.map(task => [task.id, task.name]))
-  const now = Math.min(day.end, day.now)
-  return entries
-    .filter(entry => entry.start < day.end && entry.start <= now &&
-      (entry.end === null || entry.end > day.start))
-    .sort((a, b) => a.start - b.start)
-    .map(entry => {
-      const start = Math.max(day.start, entry.start)
-      const end = Math.min(entry.end ?? now, now)
-      const name = names.get(entry.taskId) ?? ''
-      const from = clock(start)
-      const to = entry.end === null ? 'сейчас' : end === day.end ? '24:00:00' : clock(end)
-      return {
-        entry, name, start, end,
-        range: `${from.slice(0, 5)} – ${to === 'сейчас' ? to : to.slice(0, 5)}`,
-        title: `${name} · ${from} – ${to}`,
-      }
-    })
-}
-
-type Row = ReturnType<typeof rowsForDay>[number]
 type ClosedEntry = Entry & { end: number }
 
-function Timeline({ rows, day, until }: { rows: Row[], day: Snapshot['day'], until: number }) {
+interface TimelineProps {
+  rows: JournalRow[]
+  day: Snapshot['day']
+  until: number
+  highlight: number | null
+}
+
+function Timeline({ rows, day, until, highlight }: TimelineProps) {
   const first = rows[0]?.start ?? Math.min(day.end - 1, day.now)
   const from = Math.max(day.start, first - localSeconds(first) % hour)
   const hours = Math.max(1, Math.ceil((until - from) / hour))
@@ -104,6 +86,7 @@ function Timeline({ rows, day, until }: { rows: Row[], day: Snapshot['day'], unt
           <span key={entry.id} title={title} style={{
             left: percent(start - from), width: percent(end - start),
             backgroundColor: color(entry.taskId),
+            opacity: highlight === null || entry.taskId === highlight ? 1 : .35,
           }} />
         ))}
       </div>
@@ -204,7 +187,7 @@ function Editor({ entry, name, day, nextStart, total, close, send, busy }: Edito
   )
 }
 
-export function Journal({ snapshot, selectedDate, selectDate, expanded, toggleStrip, send, busy }: Props) {
+export function Journal({ snapshot, selectedDate, selectDate, expanded, toggleStrip, byTask, setByTask, send, busy }: Props) {
   const today = localDate(snapshot.day.now)
   const date = selectedDate && selectedDate < today ? selectedDate : today
   const past = date !== today
@@ -224,7 +207,8 @@ export function Journal({ snapshot, selectedDate, selectDate, expanded, toggleSt
         clock={clock(snapshot.day.now)} todaySeconds={todaySeconds} onToggle={toggleStrip}
         onSelect={next => selectDate(next === today ? null : next)} />
       {data
-        ? <DayEntries key={date} data={data} snapshot={snapshot} past={past} date={date} send={send} busy={busy} />
+        ? <DayEntries key={date} data={data} snapshot={snapshot} past={past} date={date}
+            byTask={byTask} setByTask={setByTask} send={send} busy={busy} />
         : history.error
           ? <div className="journal-message" role="alert">
               Не удалось открыть журнал за {dateLabel(date)}
@@ -235,16 +219,69 @@ export function Journal({ snapshot, selectedDate, selectDate, expanded, toggleSt
   )
 }
 
-interface DayProps extends Pick<Props, 'snapshot' | 'send' | 'busy'> {
+interface DayProps extends Pick<Props, 'snapshot' | 'send' | 'busy' | 'byTask' | 'setByTask'> {
   data: JournalDay
   date: string
   past: boolean
 }
 
-function DayEntries({ data, snapshot, past, date, send, busy }: DayProps) {
+function DayEntries({ data, snapshot, past, date, byTask, setByTask, send, busy }: DayProps) {
   const { day, seconds: total } = data
-  const { undoId } = snapshot
   const rows = rowsForDay(data, snapshot.tasks)
+  const [expandedId, expand] = useState<number | null>(null)
+
+  if (!rows.length) {
+    return (
+      <>
+        <div className="journal-message" role="status">
+          <Icon name="calendar" />
+          <strong>За этот день записей нет</strong>
+          <span className="fine num">За {dateLabel(date)} · 00:00:00</span>
+        </div>
+        {past && <HistoryHint />}
+      </>
+    )
+  }
+
+  return (
+    <>
+      <Timeline rows={rows} day={day} until={past ? rows[rows.length - 1].end : day.now}
+        highlight={byTask ? expandedId : null} />
+      <div className="between" id="sub">
+        <div className="journal-views" role="group" aria-label="Вид журнала">
+          <button type="button" id="byTime" aria-pressed={!byTask} onClick={() => setByTask(false)}>
+            <Icon name="list" />Интервалы
+          </button>
+          <button type="button" id="byTask" aria-pressed={byTask} onClick={() => setByTask(true)}>
+            <Icon name="layers" />По задачам
+          </button>
+        </div>
+        <span className="fine" id="count">
+          {past ? 'За ' + dateLabel(date) : 'Сегодня'} <strong className="num">{duration(total)}</strong>
+        </span>
+      </div>
+      {byTask
+        ? <TaskReport key={snapshot.recovery?.entryId} rows={rows} date={date} today={!past} now={day.now}
+            expandedId={expandedId} expand={expand} />
+        : <Intervals rows={rows} day={day} total={total} past={past} undoId={snapshot.undoId}
+            send={send} busy={busy} />}
+    </>
+  )
+}
+
+function HistoryHint() {
+  return <div id="bottom" className="history-hint"><Icon name="lock" />Прошлые дни доступны только для просмотра</div>
+}
+
+interface IntervalsProps extends Pick<Props, 'send' | 'busy'> {
+  rows: JournalRow[]
+  day: Snapshot['day']
+  total: number
+  past: boolean
+  undoId: number | null
+}
+
+function Intervals({ rows, day, total, past, undoId, send, busy }: IntervalsProps) {
   const list = useRef<HTMLDivElement>(null)
   const lastId = rows.at(-1)?.entry.id
   const [editing, setEditing] = useState<ClosedEntry | null>(null)
@@ -263,63 +300,44 @@ function DayEntries({ data, snapshot, past, date, send, busy }: DayProps) {
 
   return (
     <>
-      {rows.length === 0 ? (
-        <div className="journal-message" role="status">
-          <Icon name="calendar" />
-          <strong>За этот день записей нет</strong>
-          <span className="fine num">За {dateLabel(date)} · 00:00:00</span>
+      <div id="entries" ref={list}>
+        {rows.map(({ entry, range, title, name, start, end }, i) => {
+          const active = entry.end === null
+          const gap = (rows[i + 1]?.start ?? (past ? end : day.now)) - end
+          const fields = <>
+            <span className="num range">{range}</span>
+            <span className="dot" style={{ backgroundColor: color(entry.taskId) }} />
+            <span className="cut">{name}</span>
+            <span className="num">{duration(end - start)}</span>
+          </>
+          return (
+            <Fragment key={entry.id}>
+              {past || (!active && entry.start < day.start)
+                ? <div className="entry readonly" title={past ? title : title + ' · Начало в предыдущие сутки'}>
+                    {fields}
+                  </div>
+                : <button type="button" className={active ? 'entry current' : 'entry'}
+                    title={title + (active ? ' · Пауза' : ' · Изменить конец')}
+                    aria-label={`${active ? 'Пауза' : 'Изменить'} · ${title}`}
+                    aria-disabled={busy} onClick={() => select(entry)}>
+                    {fields}
+                    <Icon name={active ? 'pause' : 'edit'} />
+                  </button>}
+              {gap > 0 && <div className="break">Перерыв · {gapLabel(gap)}</div>}
+            </Fragment>
+          )
+        })}
+      </div>
+      {past ? <HistoryHint /> : (
+        <div className="between" id="bottom">
+          <span id="hint">{undoId !== null ? 'Изменён конец интервала' : 'Выберите завершённый интервал, чтобы поправить его конец'}</span>
+          {undoId !== null && (
+            <button id="undo" type="button" disabled={busy} onClick={() => void send({ type: 'undo', editId: undoId })}>
+              <Icon name="undo" />Отменить правку
+            </button>
+          )}
         </div>
-      ) : (
-        <>
-          <Timeline rows={rows} day={day} until={past ? rows[rows.length - 1].end : day.now} />
-          <div className="between" id="sub">
-            <h2>Интервалы <span className="fine">({rows.length})</span></h2>
-            <span className="fine" id="count">
-              {past ? 'За ' + dateLabel(date) : 'Сегодня'} <strong className="num">{duration(total)}</strong>
-            </span>
-          </div>
-          <div id="entries" ref={list}>
-            {rows.map(({ entry, range, title, name, start, end }, i) => {
-              const active = entry.end === null
-              const gap = (rows[i + 1]?.start ?? (past ? end : day.now)) - end
-              const fields = <>
-                <span className="num range">{range}</span>
-                <span className="dot" style={{ backgroundColor: color(entry.taskId) }} />
-                <span className="cut">{name}</span>
-                <span className="num">{duration(end - start)}</span>
-              </>
-              return (
-                <Fragment key={entry.id}>
-                  {past || (!active && entry.start < day.start)
-                    ? <div className="entry readonly" title={past ? title : title + ' · Начало в предыдущие сутки'}>
-                        {fields}
-                      </div>
-                    : <button type="button" className={active ? 'entry current' : 'entry'}
-                        title={title + (active ? ' · Пауза' : ' · Изменить конец')}
-                        aria-label={`${active ? 'Пауза' : 'Изменить'} · ${title}`}
-                        aria-disabled={busy} onClick={() => select(entry)}>
-                        {fields}
-                        <Icon name={active ? 'pause' : 'edit'} />
-                      </button>}
-                  {gap > 0 && <div className="break">Перерыв · {gapLabel(gap)}</div>}
-                </Fragment>
-              )
-            })}
-          </div>
-        </>
       )}
-      {past
-        ? <div id="bottom" className="history-hint"><Icon name="lock" />Прошлые дни доступны только для просмотра</div>
-        : rows.length > 0 && (
-          <div className="between" id="bottom">
-            <span id="hint">{undoId !== null ? 'Изменён конец интервала' : 'Выберите завершённый интервал, чтобы поправить его конец'}</span>
-            {undoId !== null && (
-              <button id="undo" type="button" disabled={busy} onClick={() => void send({ type: 'undo', editId: undoId })}>
-                <Icon name="undo" />Отменить правку
-              </button>
-            )}
-          </div>
-        )}
       {editing && selected && !past && (
         <Editor entry={editing} name={selected.name} day={day} total={total}
           nextStart={rows[index + 1]?.start} send={send} busy={busy} close={() => setEditing(null)} />

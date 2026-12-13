@@ -7,7 +7,7 @@
   min-width: 0;
   height: 100%;
   padding: 0 14px;
-  background: var(--dark);
+  background: var(--ink);
   color: white;
 }
 
@@ -30,8 +30,8 @@
   font-weight: 600;
   white-space: nowrap;
 }
-#panel #brand svg { color: var(--green); width: 26px; height: 26px; stroke-width: 2 }
-#panel .icon { color: #c4cbd0 }
+#panel #brand svg { color: var(--accent-bright); width: 26px; height: 26px; stroke-width: 2 }
+#panel .icon { color: var(--panel-text) }
 #panel .line .actions { gap: 4px }
 #panel .section { padding: 18px 7px 10px; font-size: 13px; color: var(--faint) }
 #panel #status {
@@ -41,11 +41,11 @@
   font-size: 12px;
   max-width: 80%;
   min-width: 0;
-  color: #e2e8e6;
+  color: var(--faint);
   border-radius: 6px;
   padding: 4px 7px;
 }
-#panel #status.on { color: var(--green) }
+#panel #status.on { color: var(--accent-bright) }
 #panel .dot {
   width: 8px;
   height: 8px;
@@ -58,7 +58,7 @@
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #58605f transparent;
+  scrollbar-color: var(--field-border) transparent;
   padding: 3px;
 }
 #panel .task {
@@ -86,27 +86,31 @@
   font-size: 10.5px;
   font-weight: 750;
   color: var(--tint);
-  background: color-mix(in srgb, var(--tint) 14%, transparent);
+  background: var(--panel-active);
   border-radius: 8px;
 }
 #panel .label { font-weight: 500; font-size: 14px; flex: 1 }
-#panel .task .num { font-size: 13px; color: #c5cccf }
-#panel .action { color: #a7afb3; display: flex }
+#panel .task .num { font-size: 13px; color: var(--panel-text) }
+#panel .action { color: var(--panel-text); display: flex }
 #panel .action svg { height: 14px; width: 14px; fill: currentColor; stroke-width: 1.5 }
-#panel .task.active, #panel .task.active:hover { background: #c2f79b12; border-color: #c1fa9940 }
-#panel .active .num, #panel .active .action { color: var(--green) }
+#panel .task.active, #panel .task.active:hover {
+  background: var(--panel-active);
+  border-color: #505b66;
+}
+#panel .active .mark { background: #38414b }
+#panel .active .num, #panel .active .action { color: var(--accent-bright) }
 #panel #foot { border-top: 1px solid #ffffff18; padding: 16px 6px 19px; gap: 8px }
 #panel #total { font-weight: 550; font-size: 24px; line-height: 1.2; letter-spacing: .35px }
 #panel #foot div { text-align: right }
 #panel #add {
-  background: var(--green);
+  background: var(--accent);
   padding: 11px 15px;
   border-radius: 10px;
-  color: #1b311e;
+  color: var(--on-accent);
   font-size: 14px;
   font-weight: 650;
 }
-#panel #add:hover { background: #d6ffb5 }
+#panel #add:hover { background: var(--accent-hover) }
 #panel .announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 
 #panel[data-mode="rail"] { padding: 0 5px }
@@ -120,8 +124,8 @@
 #panel[data-mode="rail"] .task { flex-direction: column; position: relative }
 #panel[data-mode="rail"] .active .action {
   position: absolute;
-  background: var(--green);
-  color: var(--ink);
+  background: var(--accent);
+  color: var(--on-accent);
   border-radius: 50%;
   padding: 3px;
   bottom: 2px;

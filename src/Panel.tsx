@@ -58,7 +58,7 @@ const TaskRow = memo(function TaskRow({ id, name, seconds, entryId, send, busy }
       aria-describedby={`duration-${id}`}
       onClick={toggle}
     >
-      <span className="mark" style={{ '--tint': color(id) } as CSSProperties}>{initials(name)}</span>
+      <span className="mark" style={{ '--tint': color(id, 'panel') } as CSSProperties}>{initials(name)}</span>
       <span className="label cut">{name}</span>
       <span className="num" id={`duration-${id}`}>{duration(seconds)}</span>
       <span className="action"><Icon name={active ? 'pause' : 'play'} /></span>

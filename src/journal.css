@@ -15,7 +15,7 @@
   flex: none;
   border-radius: 6px;
   overflow: hidden;
-  background: repeating-linear-gradient(130deg, #f3f4f4, #f3f4f4 3px, #e4e6e6 3px, #e4e6e6 4px);
+  background: repeating-linear-gradient(130deg, var(--surface), var(--surface) 3px, #dce2e8 3px, #dce2e8 4px);
 }
 
 #journal #band span {
@@ -31,7 +31,7 @@
   flex: none;
   margin-top: 5px;
   font-size: 11px;
-  color: #717a7d;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -44,7 +44,6 @@
 #journal #axis span:last-child { transform: translateX(-100%) }
 
 #journal #sub .fine { font-weight: 400 }
-#journal #sub h2 span { margin-left: 5px }
 #journal #count strong {
   margin-left: 6px;
   color: var(--ink);
@@ -53,10 +52,36 @@
 }
 
 #journal #sub {
-  margin: 21px 0 7px;
-  padding-bottom: 12px;
+  flex: none;
+  margin: 13px 0 7px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
 }
+
+.journal-views {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.journal-views button {
+  height: 29px;
+  padding: 0 11px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.journal-views svg { width: 16px; height: 16px }
+.journal-views [aria-pressed=true] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 3px #20242830;
+}
+#count { text-align: right }
+#journal:has(.task-report) { padding-bottom: 0 }
+#journal:has(.task-report) #sub { margin-bottom: 0 }
 
 #journal #entries {
   overflow: auto;
@@ -90,7 +115,7 @@
 
 #journal .entry .range {
   font-size: 13px;
-  color: #687176;
+  color: var(--muted);
 }
 
 #journal .entry .cut {
@@ -103,7 +128,7 @@
 }
 
 #journal .entry svg {
-  color: #758083;
+  color: var(--muted);
   width: 15px;
   height: 15px;
   justify-self: center;
@@ -115,14 +140,8 @@
   border-radius: 50%;
 }
 
-#journal .entry.current {
-  color: #397132;
-}
-
-#journal .current .range,
-#journal .current svg {
-  color: inherit;
-}
+#journal .current .range { color: inherit }
+#journal .current svg { color: var(--accent) }
 
 #journal .break {
   display: flex;
@@ -131,14 +150,14 @@
   padding: 0 3px;
   height: 20px;
   font-size: 12px;
-  color: #717c81;
+  color: var(--muted);
 }
 
 #journal .break::before,
 #journal .break::after {
   content: '';
   display: block;
-  border-top: 1px dashed #d9dfdf;
+  border-top: 1px dashed var(--line);
 }
 
 #journal .break::before {
@@ -153,13 +172,13 @@
   border-top: 1px solid var(--line);
   padding-top: 12px;
   font-size: 12px;
-  color: #656c70;
+  color: var(--muted);
 }
 
 #journal #undo {
   flex: none;
   font-size: 13px;
-  color: #46534c;
+  color: var(--secondary);
   padding: 7px 9px;
   border-radius: 8px;
   font-weight: 550;
@@ -189,9 +208,9 @@
   padding-bottom: 32px;
 }
 
-#journal .journal-message > svg { width: 32px; height: 32px; color: #7e9588 }
+#journal .journal-message > svg { width: 32px; height: 32px; color: var(--muted) }
 #journal .journal-message button {
-  background: #eef2f1;
+  background: var(--surface);
   border-radius: 8px;
   padding: 7px 13px;
   font-size: 13px;
@@ -203,16 +222,16 @@
 }
 
 #edit #delta {
-  background: #edf5eb;
-  color: #345342;
+  background: var(--surface);
+  color: var(--ink);
   padding: 10px;
   border-radius: 8px;
   font-variant-numeric: tabular-nums;
 }
 
 #edit #delta.error {
-  background: #fbe8e2;
-  color: #913a25;
+  background: var(--error-bg);
+  color: var(--error);
 }
 
 @media (max-width: 890px) {
@@ -234,7 +253,12 @@
   #journal .entry.readonly { grid-template-columns: 86px 7px minmax(0, 1fr) 59px }
   #journal #count strong { font-size: 13px }
   #journal #sub .fine { font-size: 12px }
-  #journal #sub h2 { font-size: 14px }
   #journal #axis span:nth-child(even):not(:last-child) { display: none }
   #journal #axis span:nth-last-child(2):not(:first-child) { display: none }
+}
+
+@media (max-width: 485px), (min-width: 751px) and (max-width: 850px) {
+  .journal-views button { font-size: 12px; padding: 0 7px }
+  .journal-views svg { display: none }
+  #journal #count strong { display: block }
 }

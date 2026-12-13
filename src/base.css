@@ -1,12 +1,25 @@
 * { box-sizing: border-box }
 :root {
   font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
-  color: #20242c;
-  --green: #c0f697;
-  --dark: #202428;
-  --faint: #aab1b6;
-  --ink: #1d2125;
-  --line: #e6e8e7;
+  color: var(--ink);
+  --ink: #202428;
+  --secondary: #283341;
+  --muted: #5a6877;
+  --surface: #f1f4f7;
+  --hover: #e5e9ee;
+  --disabled: #526171;
+  --line: #e1e6eb;
+  --field-border: #7f8b99;
+  --focus: #388fe7;
+  --error: #b42332;
+  --error-bg: #fff1f2;
+  --panel-text: #cbd2da;
+  --panel-active: #30363d;
+  --faint: #b9c1cb;
+  --accent: #cf4600;
+  --accent-hover: #c83e00;
+  --on-accent: #fff;
+  --accent-bright: #ffa65a;
 }
 
 body { margin: 0; overflow: hidden }
@@ -24,7 +37,7 @@ button {
 }
 button:hover { background: #12191f0c }
 button:disabled { opacity: .55; cursor: default }
-button:focus-visible, input:focus-visible { outline: 3px solid #388fe7; outline-offset: 2px }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
 svg {
   width: 18px;
   height: 18px;
@@ -37,14 +50,14 @@ svg {
 }
 h2, p { margin: 0 }
 h2 { font-size: 16px; letter-spacing: -.2px; font-weight: 650 }
-.fine { font-size: 13px; color: #666f74 }
+.fine { font-size: 13px; color: var(--muted) }
 .between, .actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
-.icon { width: 32px; height: 32px; border-radius: 8px; color: #677076 }
+.icon { width: 32px; height: 32px; border-radius: 8px; color: var(--muted) }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
 .num { font-variant-numeric: tabular-nums; letter-spacing: .15px; white-space: nowrap }
 .dot { width: 8px; height: 8px; background: currentColor; border-radius: 50%; display: inline-block; flex-shrink: 0 }
@@ -54,32 +67,41 @@ dialog {
   padding: 25px;
   color: var(--ink);
   width: min(420px, 95vw);
-  box-shadow: 0 14px 60px #13241d3b;
+  box-shadow: 0 14px 60px #20242830;
 }
-dialog::backdrop { background: #10161570 }
+dialog::backdrop { background: #12182070 }
 dialog h2 { font-size: 20px }
-dialog p { margin: 8px 0 16px; font-size: 14px; color: #506059 }
+dialog p { margin: 8px 0 16px; font-size: 14px; color: var(--muted) }
 dialog label { font-size: 13px; font-weight: 600 }
 input {
   display: block;
   width: 100%;
   border-radius: 9px;
   padding: 10px 12px;
-  border: 1px solid #bbc6c0;
+  border: 1px solid var(--field-border);
   background: white;
   margin: 5px 0 8px;
 }
 dialog .actions { margin-top: 20px; justify-content: flex-end; flex-wrap: wrap }
-dialog .actions button { padding: 10px 13px; border-radius: 9px; font-weight: 550; font-size: 14px; background: #edf0ee }
-dialog .actions .primary { background: #25392b; color: white }
-dialog .actions button:hover { filter: brightness(.91) }
+dialog .actions button {
+  padding: 10px 13px;
+  border-radius: 9px;
+  font-weight: 550;
+  font-size: 14px;
+  background: var(--surface);
+  color: var(--secondary);
+}
+dialog .actions .primary { background: var(--accent); color: var(--on-accent) }
+dialog .actions .primary:enabled:hover { background: var(--accent-hover) }
+dialog .actions button:disabled { background: var(--hover); color: var(--disabled); opacity: 1 }
+dialog .actions button:not(.primary):enabled:hover { background: var(--hover) }
 .error-message {
   position: fixed;
   inset: auto 8px 8px;
   padding: 10px;
   border-radius: 8px;
-  background: #fbe8e2;
-  color: #913a25;
+  background: var(--error-bg);
+  color: var(--error);
   overflow-wrap: anywhere;
 }
 .error-message button { text-decoration: underline }

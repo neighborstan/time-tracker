@@ -4,12 +4,11 @@
   flex: none;
   container-type: inline-size;
   font-variant-numeric: tabular-nums;
-  --secondary: #627381;
 }
 
 .day-navigation button { border-radius: 8px }
 .day-navigation button:enabled:hover,
-.day-title[aria-expanded=true] { background: #edf2f0 }
+.day-title[aria-expanded=true] { background: var(--surface) }
 .day-navigation button:disabled { background: none; color: #a4adb1 }
 
 .day-header {
@@ -26,7 +25,7 @@
   align-items: start;
   flex-direction: column;
   gap: 1px;
-  color: var(--secondary);
+  color: var(--muted);
   font-size: 13px;
 }
 .day-title span:first-child {
@@ -39,13 +38,13 @@
   font-weight: 600;
   color: var(--ink);
 }
-.day-title svg { color: var(--secondary); margin-top: 3px; width: 16px; height: 16px }
+.day-title svg { color: var(--muted); margin-top: 3px; width: 16px; height: 16px }
 .day-title .short-date { display: none }
 
 .day-arrows {
   display: flex;
   margin-right: 6px;
-  border: 1px solid #dfe6e4;
+  border: 1px solid var(--line);
   border-radius: 9px;
 }
 .day-arrows button,
@@ -63,20 +62,15 @@
   width: 100px;
   height: 34px;
   border-radius: 8px;
-  background: #eef2f1;
-  color: #354a41;
+  background: var(--surface);
+  color: var(--secondary);
   font-size: 13px;
   flex: none;
 }
 .day-return, .day-toggle { font-weight: 600 }
-.day-navigation .day-return:hover { background: #dce9e1 }
-.day-toggle { width: 88px; border: 1px solid #dae1de; background: none }
-.day-toggle[aria-expanded=true] {
-  background: #e8f4e3;
-  color: #2f5c3b;
-  border-color: #d6e7d0;
-}
-.day-navigation .day-toggle:enabled:hover { background: #dcecd6; border-color: #c1d9bf }
+.day-toggle { width: 88px }
+.day-navigation .day-return:enabled:hover,
+.day-navigation .day-toggle:enabled:hover { background: var(--hover) }
 .day-toggle[aria-expanded=false] svg { rotate: 180deg }
 #clock svg, .day-toggle svg, .day-return svg { width: 16px; height: 16px }
 
@@ -98,15 +92,19 @@
   flex-direction: column;
   gap: 2px;
   font-size: 12px;
-  color: var(--secondary);
+  color: var(--muted);
   white-space: nowrap;
 }
 .day-strip .num { font-size: 13px; font-weight: 600; color: var(--ink) }
-.day-grid button[aria-current=date]:not([aria-pressed=true]) { background: #e8f5de; color: #32582c }
+.day-calendar .day-grid button[aria-current=date]:not([aria-pressed=true]) {
+  background: var(--surface);
+  color: var(--secondary);
+  font-weight: 650;
+}
 .day-grid button[aria-pressed=true],
-.day-grid button[aria-pressed=true]:enabled:hover { background: #263a31; color: var(--green) }
-.day-grid button[aria-pressed=true] .num { color: white }
-.day-retry { font-size: 12px; color: #913a25; margin: -8px 0 5px }
+.day-grid button[aria-pressed=true]:enabled:hover { background: var(--ink); color: white }
+.day-grid button[aria-pressed=true] .num { color: inherit }
+.day-retry { font-size: 12px; color: var(--error); margin: -8px 0 5px }
 .day-retry button { text-decoration: underline }
 
 .day-calendar {
@@ -119,14 +117,14 @@
   overflow: auto;
   padding: 10px 12px 8px;
   background: white;
-  border: 1px solid #dfe6e2;
+  border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 12px 38px #1e322624, 0 1px 5px #1e322613;
+  box-shadow: 0 12px 38px #20242824, 0 1px 5px #20242813;
 }
 .day-calendar strong { font-weight: 600 }
 .day-calendar .weekdays {
   margin: 9px 0 5px;
-  color: var(--secondary);
+  color: var(--muted);
   font-size: 12px;
   text-align: center;
 }
@@ -136,10 +134,10 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #437554;
+  background: var(--muted);
 }
 .day-calendar button.has-entries::after { position: absolute; bottom: 4px }
-.day-calendar button[aria-pressed=true]::after { background: var(--green) }
+.day-calendar button[aria-pressed=true]::after { background: white }
 .calendar-legend {
   margin-top: 8px;
   padding: 8px 0 0 6px;
@@ -148,7 +146,7 @@
   color: var(--secondary);
 }
 .calendar-legend .has-entries { display: flex; flex-direction: row-reverse; gap: 7px; align-items: center }
-.calendar-legend button { font-size: 13px; font-weight: 600; color: #37674c; padding: 6px 9px }
+.calendar-legend button { font-size: 13px; font-weight: 600; color: var(--ink); padding: 6px 9px }
 
 @container (max-width: 500px) {
   .day-header { gap: 7px }

@@ -1,0 +1,122 @@
+#reportDaily, #selectDaily {
+  flex: none;
+  padding: 0 13px;
+  height: 34px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#reportDaily:hover, #selectDaily:hover { background: var(--accent-hover) }
+#reportDaily:disabled { background: var(--hover); color: var(--disabled); opacity: 1 }
+#reportDaily svg, #selectDaily svg, .report-jira svg { width: 16px; height: 16px }
+
+#reportDailyDialog {
+  width: min(474px, 95vw);
+  max-width: none;
+  max-height: calc(100dvh - 20px);
+  padding: 22px;
+}
+#reportDailyDialog .between { flex-wrap: wrap }
+#dailyDate { margin: 0 0 16px; color: var(--muted); font-size: 13px }
+#dailyText {
+  display: block;
+  width: 100%;
+  height: clamp(110px, 36dvh, 202px);
+  padding: 12px 15px;
+  margin-bottom: 16px;
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+  font: 14px/1.8 "Segoe UI", system-ui, sans-serif;
+  resize: none;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+#dailyText:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+#reportDailyDialog label {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 500;
+  cursor: pointer;
+}
+#dailyWithTime {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.report-jira {
+  width: 100%;
+  height: 31px;
+  min-width: 0;
+  justify-content: space-between;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.report-jira svg { color: var(--muted) }
+.report-jira:enabled:hover, .report-jira[aria-expanded=true] { background: var(--hover) }
+.report-jira:focus-visible { outline-offset: -2px }
+.report-jira:disabled {
+  justify-content: center;
+  background: var(--hover);
+  color: var(--disabled);
+  opacity: 1;
+}
+
+.jira-popover {
+  position: fixed;
+  inset: auto 12px 10px auto;
+  margin: 0;
+  width: min(434px, 100vw - 388px);
+  padding: 6px 10px 6px 14px;
+  border: 1px solid #d4dce4;
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 5px 16px #2024281a;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.jira-popover:popover-open { display: flex; align-items: center; gap: 10px }
+.jira-note { display: flex; flex: 1; min-width: 0; gap: 0 4px; flex-wrap: wrap }
+.jira-note span { white-space: nowrap }
+.jira-popover input {
+  flex: none;
+  width: 82px;
+  height: 31px;
+  margin: 0;
+  padding: 4px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  border-radius: 7px;
+}
+.jira-popover kbd { font: inherit; white-space: nowrap }
+.jira-popover .icon { width: 26px; height: 26px; flex: none }
+
+@media (max-width: 750px) {
+  .jira-popover { width: min(434px, 100vw - 24px) }
+}
+@media (max-width: 380px) {
+  .jira-popover:popover-open { gap: 6px; padding-inline: 8px }
+  .jira-popover { font-size: 12px }
+  #reportDailyDialog { padding: 14px }
+  #selectDaily { padding-inline: 9px }
+  .report-jira { padding-inline: 5px; font-size: 12px }
+}

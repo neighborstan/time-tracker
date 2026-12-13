@@ -32,10 +32,17 @@ export type Action =
   | { type: 'undo'; editId: number }
   | { type: 'resolveRecovery'; entryId: number; end: number }
 
-const colors = ['#b8a4fc', '#87dbb2', '#8abdf6', '#f3ac7f', '#ef9fbb', '#ebce75']
+const colors = [
+  { panel: '#b8a4fc', journal: '#8876d6' },
+  { panel: '#87dbb2', journal: '#279779' },
+  { panel: '#8abdf6', journal: '#4085d7' },
+  { panel: '#e4a5e7', journal: '#b556b0' },
+  { panel: '#ef9fbb', journal: '#db5686' },
+  { panel: '#7bd6e4', journal: '#1692a7' },
+]
 
-export function color(id: number) {
-  return colors[(id - 1) % colors.length]
+export function color(id: number, surface: 'journal' | 'panel' = 'journal') {
+  return colors[(id - 1) % colors.length][surface]
 }
 
 export function duration(seconds: number) {
