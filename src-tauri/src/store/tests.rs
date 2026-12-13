@@ -437,3 +437,5 @@ fn forty_tasks_and_journal_use_a_single_aggregate() {
     assert_eq!(result.tasks[0].id, 1);
     assert_eq!(result.tasks[39].id, 40);
 }
+
+mod interruptions;

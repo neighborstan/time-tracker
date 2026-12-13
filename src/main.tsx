@@ -1,90 +1,64 @@
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './base.css'
 import { Journal } from './Journal'
 import { Panel } from './Panel'
-import type { Action, Mode, Snapshot } from './model'
+import { RecoveryDialog } from './Recovery'
+import type { Mode, Snapshot } from './model'
 import { project } from './model'
-
-function errorText(cause: unknown) {
-  return typeof cause === 'string' ? cause : 'Не удалось обновить историю. Повторите попытку.'
-}
+import { createSession } from './session'
 
 function App() {
   const [snapshot, display] = useState<Snapshot | null>(null)
   const [mode, setMode] = useState<Mode>('panel')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const saved = useRef<Snapshot | null>(null)
-  const offset = useRef(new Date().getTimezoneOffset())
-  const writing = useRef(false)
+  const [checkpointError, setCheckpointError] = useState<number | null>(null)
+  const [session] = useState(() => createSession({
+    read: () => invoke<Snapshot>('snapshot'),
+    write: (commandId, action) => invoke<Snapshot>('execute', { commandId, action }),
+    display, error: setError, busy: setBusy,
+  }))
   const resizing = useRef(false)
-  const reading = useRef(false)
-  const revision = useRef(0)
-
-  const accept = useCallback((value: Snapshot) => {
-    saved.current = value
-    offset.current = new Date(value.day.now * 1000).getTimezoneOffset()
-    display(value)
-    setError('')
-  }, [])
-
-  const refresh = useCallback(async () => {
-    if (writing.current || reading.current) return
-    reading.current = true
-    const request = revision.current
-    try {
-      const current = await invoke<Snapshot>('snapshot')
-      if (request === revision.current) accept(current)
-    } catch (reason) {
-      if (request === revision.current) setError(errorText(reason))
-    } finally {
-      reading.current = false
-    }
-  }, [accept])
+  const recovery = snapshot?.recovery
+  const expand = Boolean(recovery && mode === 'rail')
+  const visibleMode = expand ? 'panel' : mode
+  const unsaved = checkpointError !== null && snapshot?.entries.some(
+    entry => entry.end === null && entry.id === checkpointError,
+  )
 
   useEffect(() => {
     let timer: number
     function tick() {
-      const base = saved.current
       const now = new Date()
-      if (base && !writing.current) {
+      const base = session.tick(now)
+      if (base) {
         const view = project(base, Math.floor(now.getTime() / 1000))
-        if (view && now.getTimezoneOffset() === offset.current) display(view)
-        else void refresh()
+        if (view) display(view)
+        else void session.interrupt()
       }
       timer = window.setTimeout(tick, 1000 - now.getMilliseconds())
     }
-    void refresh()
+    const subscriptionError = () => setError('Не удалось подписаться на события таймера.')
+    const interrupted = listen('timer-interrupted', () => void session.interrupt()).catch(subscriptionError)
+    const checkpoints = listen<number | null>('timer-checkpoint-error', event => {
+      setCheckpointError(event.payload)
+    }).catch(subscriptionError)
+    void session.refresh()
     tick()
     function resume() {
-      if (document.visibilityState === 'visible') void refresh()
+      if (document.visibilityState === 'visible') void session.interrupt()
     }
     document.addEventListener('visibilitychange', resume)
     return () => {
       clearTimeout(timer)
+      void interrupted.then(stop => stop?.())
+      void checkpoints.then(stop => stop?.())
       document.removeEventListener('visibilitychange', resume)
     }
-  }, [refresh])
-
-  const send = useCallback(async (action: Action) => {
-    if (writing.current) return false
-    writing.current = true
-    revision.current++
-    setBusy(true)
-    try {
-      const current = await invoke<Snapshot>('execute', { commandId: crypto.randomUUID(), action })
-      accept(current)
-      return true
-    } catch (reason) {
-      setError(errorText(reason))
-      return false
-    } finally {
-      writing.current = false
-      setBusy(false)
-    }
-  }, [accept])
+  }, [session])
 
   const onMode = useCallback(async (next: Mode) => {
     if (resizing.current) return
@@ -92,21 +66,41 @@ function App() {
     try {
       await invoke('resize_view', { mode: next })
       setMode(next)
-    } catch (reason) {
-      setError(errorText(reason))
+    } catch {
+      setError('Не удалось изменить размер окна.')
     } finally {
       resizing.current = false
     }
   }, [])
 
+  useEffect(() => {
+    if (!expand) return
+    const resize = (mode: Mode) => invoke('resize_view', { mode })
+      .catch(() => setError('Не удалось изменить размер окна.'))
+    void resize('panel')
+    return () => { void resize('rail') }
+  }, [expand])
+
   return (
-    <main className="workspace" data-mode={mode}>
+    <main className="workspace" data-mode={visibleMode}>
       {snapshot && <>
-        <Panel snapshot={snapshot} mode={mode} onMode={onMode} send={send} busy={busy} />
-        {mode === 'day' && <Journal key={snapshot.day.start} snapshot={snapshot} send={send} busy={busy} />}
+        <Panel snapshot={snapshot} mode={visibleMode} onMode={onMode} send={session.send} busy={busy || !!recovery} />
+        {visibleMode === 'day' &&
+          <Journal key={snapshot.day.start} snapshot={snapshot} send={session.send} busy={busy || !!recovery} />}
+        {recovery && <RecoveryDialog key={recovery.entryId} recovery={recovery}
+          taskName={snapshot.tasks.find(task => task.id === recovery.taskId)?.name ?? 'Задача'}
+          save={async end => {
+            if (!await session.send({ type: 'resolveRecovery', entryId: recovery.entryId, end })) {
+              throw new Error('Не удалось сохранить время.')
+            }
+          }} />}
       </>}
+      {unsaved && !error && <div id="checkpointError" role="alert" className="error-message"
+        title="Не удалось сохранить отметку времени. Приложение повторит попытку.">
+        {visibleMode === 'rail' ? 'Сбой' : 'Не удалось сохранить отметку времени. Повторим через 30 секунд.'}
+      </div>}
       {error && <div role="alert" className="error-message">
-        {error} <button type="button" onClick={() => void refresh()}>Обновить</button>
+        {error} <button type="button" onClick={() => void session.refresh()}>Обновить</button>
       </div>}
     </main>
   )

@@ -1,0 +1,88 @@
+#recovery {
+  width: min(342px, calc(100vw - 22px));
+  max-width: none;
+  max-height: calc(100dvh - 22px);
+  overflow: auto;
+  padding: 21px 22px;
+  overflow-wrap: anywhere;
+}
+#recovery .source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #56665d;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+#recovery .source svg { width: 16px; height: 16px }
+#recovery h2 { font-size: 19px; line-height: 1.28; letter-spacing: -.45px }
+#recoveryInfo { margin: 6px 0 14px }
+#recovery .between { min-height: 24px; flex-wrap: wrap }
+#recovery .adjust {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 6px 0 12px;
+}
+#recovery input, #recovery select {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  min-height: 39px;
+  padding: 8px 10px;
+  border: 1px solid #bbc6c0;
+  border-radius: 9px;
+  background: white;
+  min-width: 0;
+  margin: 0;
+}
+#recovery select:focus-visible { outline: 3px solid #388fe7; outline-offset: 2px }
+#recovery #recoveryEnd { flex: 1 1 108px; font-size: 16px; letter-spacing: .6px }
+#recovery button { font-size: 13px; font-weight: 600; border-radius: 9px }
+#recovery button:not(:disabled):hover { filter: brightness(.91) }
+#recovery #recoveryReset {
+  font-size: 12px;
+  font-weight: 500;
+  color: #31493b;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 3px;
+}
+#recoveryAll { background: #edf0ee; color: #31493b; min-height: 39px; padding: 8px 11px }
+#recoveryPreview {
+  display: block;
+  background: #edf5eb;
+  color: #345342;
+  font-size: 13px;
+  border-radius: 9px;
+  padding: 11px 12px;
+}
+#recoveryPreview strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .2px;
+}
+#recoveryError {
+  font-size: 13px;
+  color: #913a25;
+  background: #fbe8e2;
+  padding: 9px 10px;
+  border-radius: 8px;
+  margin: 10px 0 0;
+}
+#recovery #recoverySave {
+  width: 100%;
+  background: #25392b;
+  color: white;
+  padding: 11px 13px;
+  font-size: 14px;
+  margin-top: 14px;
+}
+@media (max-width: 360px) {
+  #recovery { padding: 17px 14px; width: calc(100vw - 14px) }
+  #recovery h2 { font-size: 17px }
+}

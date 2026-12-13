@@ -7,11 +7,21 @@ export interface Entry {
   end: number | null
 }
 
+export interface Recovery {
+  entryId: number
+  taskId: number
+  start: number
+  confirmed: number
+  returned: number
+  reason: 'sleep' | 'crash'
+}
+
 export interface Snapshot {
   day: { start: number; now: number; end: number }
   tasks: { id: number; name: string; seconds: number }[]
   entries: Entry[]
   undoId: number | null
+  recovery: Recovery | null
 }
 
 export type Action =
@@ -20,6 +30,7 @@ export type Action =
   | { type: 'pause'; entryId: number }
   | { type: 'edit'; entryId: number; expectedEnd: number; end: number }
   | { type: 'undo'; editId: number }
+  | { type: 'resolveRecovery'; entryId: number; end: number }
 
 const colors = ['#b8a4fc', '#87dbb2', '#8abdf6', '#f3ac7f', '#ef9fbb', '#ebce75']
 

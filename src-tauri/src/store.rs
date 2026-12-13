@@ -1,9 +1,11 @@
-use crate::model::{Action, Day, Entry, Snapshot, Task};
+use crate::model::{Action, Day, Entry, Recovery, Snapshot, Task};
 use rusqlite::{params, Connection, ErrorCode, OptionalExtension, TransactionBehavior};
 use std::{path::Path, time::Duration};
 
+mod recovery;
+
 const APPLICATION_ID: i64 = 0x54524B52;
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 const SCHEMA: &str = "
     CREATE TABLE tasks (
         id INTEGER PRIMARY KEY,
@@ -78,11 +80,15 @@ impl Store {
                 tx.execute_batch(SCHEMA).map_err(storage_error)?;
                 tx.pragma_update(None, "application_id", APPLICATION_ID)
                     .map_err(storage_error)?;
-                tx.pragma_update(None, "user_version", SCHEMA_VERSION)
-                    .map_err(storage_error)?;
             }
-            (APPLICATION_ID, SCHEMA_VERSION) => {}
+            (APPLICATION_ID, 1 | SCHEMA_VERSION) => {}
             _ => return Err("Эта версия приложения не поддерживает формат истории.".into()),
+        }
+        if version < 2 {
+            tx.execute_batch(recovery::MIGRATION)
+                .map_err(storage_error)?;
+            tx.pragma_update(None, "user_version", 2)
+                .map_err(storage_error)?;
         }
         tx.commit().map_err(storage_error)?;
         db.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
@@ -91,7 +97,7 @@ impl Store {
     }
 
     pub fn snapshot(&self, day: Day) -> Result<Snapshot, String> {
-        read_snapshot(&self.db, day).map_err(storage_error)
+        read_snapshot(&self.db, day)
     }
 
     pub fn execute(
@@ -115,7 +121,7 @@ impl Store {
             apply(&tx, id, action, &day)?;
         }
         // A failed read rolls back the action and frees its token for a retry.
-        let result = read_snapshot(&tx, day).map_err(storage_error)?;
+        let result = read_snapshot(&tx, day)?;
         tx.commit().map_err(storage_error)?;
         Ok(result)
     }
@@ -125,13 +131,20 @@ impl Store {
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(storage_error)?;
-        stop(&tx, None, now)?;
+        if recovery::active_id(&tx)?.is_some() {
+            recovery::check_ready(&tx, now)?;
+            stop(&tx, None, now)?;
+        }
         tx.commit().map_err(storage_error)
     }
 }
 
 fn apply(db: &Connection, id: i64, action: Action, day: &Day) -> Result<(), String> {
+    if !matches!(action, Action::ResolveRecovery { .. }) {
+        recovery::check_ready(db, day.now)?;
+    }
     match action {
+        Action::ResolveRecovery { entry_id, end } => recovery::resolve(db, entry_id, end, day.now),
         Action::Add { name, start } => {
             let name = name.trim();
             if name.chars().count() > 90 || name.chars().any(char::is_control) {
@@ -212,6 +225,11 @@ fn switch(db: &Connection, task_id: i64, now: i64) -> Result<(), String> {
         [task_id, now],
     )
     .map_err(storage_error)?;
+    db.execute(
+        "INSERT INTO timer_state(slot, entry_id, confirmed) VALUES (1, ?1, ?2)",
+        [db.last_insert_rowid(), now],
+    )
+    .map_err(storage_error)?;
     Ok(())
 }
 
@@ -225,6 +243,8 @@ fn stop(db: &Connection, entry_id: Option<i64>, now: i64) -> Result<(), String> 
     if updated == 0 && entry_id.is_some() {
         return Err("Активная запись изменилась. Обновите журнал.".into());
     }
+    db.execute("DELETE FROM timer_state WHERE reason IS NULL", [])
+        .map_err(storage_error)?;
     Ok(())
 }
 
@@ -262,7 +282,15 @@ fn change_end(db: &Connection, day: &Day, id: i64, expected: i64, end: i64) -> R
     Ok(())
 }
 
-fn read_snapshot(db: &Connection, day: Day) -> rusqlite::Result<Snapshot> {
+fn read_snapshot(db: &Connection, day: Day) -> Result<Snapshot, String> {
+    let (snapshot, active_checkpoint) = query_snapshot(db, day).map_err(storage_error)?;
+    if active_checkpoint.is_some_and(|at| at > day.now) {
+        return Err(recovery::CLOCK_ERROR.into());
+    }
+    Ok(snapshot)
+}
+
+fn query_snapshot(db: &Connection, day: Day) -> rusqlite::Result<(Snapshot, Option<i64>)> {
     // Restrict the history before joining tasks. The window sum preserves journal rows.
     let mut statement = db.prepare_cached(
         "WITH spans AS MATERIALIZED (
@@ -274,18 +302,35 @@ fn read_snapshot(db: &Connection, day: Day) -> rusqlite::Result<Snapshot> {
                 COALESCE(SUM(MIN(COALESCE(s.ended, ?3), ?2) - MAX(s.started, ?1))
                          OVER (PARTITION BY t.id), 0),
                 (SELECT edit_id FROM last_edit JOIN intervals i ON i.id = entry_id
-                 WHERE i.started >= ?1 AND i.ended <= ?3)
+                 WHERE i.started >= ?1 AND i.ended <= ?3),
+                interrupted.id, interrupted.task_id, interrupted.started, r.confirmed, r.returned, r.reason,
+                CASE WHEN r.reason IS NULL THEN r.confirmed END
          FROM tasks t LEFT JOIN spans s ON s.task_id = t.id
+         LEFT JOIN timer_state r ON r.slot = 1
+         LEFT JOIN intervals interrupted ON r.returned IS NOT NULL AND interrupted.id = r.entry_id
          ORDER BY t.id",
     )?;
     let mut rows = statement.query(params![day.start, day.end, day.now])?;
     let mut tasks: Vec<Task> = Vec::new();
     let mut entries = Vec::new();
     let mut undo_id = None;
+    let mut recovery = None;
+    let mut active_checkpoint = None;
     while let Some(row) = rows.next()? {
         let task_id = row.get(0)?;
         if tasks.is_empty() {
             undo_id = row.get(6)?;
+            active_checkpoint = row.get(13)?;
+            if let Some(entry_id) = row.get(7)? {
+                recovery = Some(Recovery {
+                    entry_id,
+                    task_id: row.get(8)?,
+                    start: row.get(9)?,
+                    confirmed: row.get(10)?,
+                    returned: row.get(11)?,
+                    reason: row.get(12)?,
+                });
+            }
         }
         if tasks.last().map(|t| t.id) != Some(task_id) {
             tasks.push(Task {
@@ -304,12 +349,14 @@ fn read_snapshot(db: &Connection, day: Day) -> rusqlite::Result<Snapshot> {
         }
     }
     entries.sort_unstable_by_key(|e| (e.start, e.id));
-    Ok(Snapshot {
+    let snapshot = Snapshot {
         day,
         tasks,
         entries,
         undo_id,
-    })
+        recovery,
+    };
+    Ok((snapshot, active_checkpoint))
 }
 
 #[cfg(test)]

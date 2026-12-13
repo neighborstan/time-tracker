@@ -9,6 +9,11 @@
   "app": {
     "windows": [],
     "security": {
+      "capabilities": [{
+        "identifier": "timer-events",
+        "windows": ["main"],
+        "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+      }],
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; img-src 'self' data:"
     }
   },

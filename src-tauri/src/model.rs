@@ -25,11 +25,23 @@ pub struct Entry {
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct Recovery {
+    pub entry_id: i64,
+    pub task_id: i64,
+    pub start: i64,
+    pub confirmed: i64,
+    pub returned: i64,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub day: Day,
     pub tasks: Vec<Task>,
     pub entries: Vec<Entry>,
     pub undo_id: Option<i64>,
+    pub recovery: Option<Recovery>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -53,6 +65,10 @@ pub enum Action {
     Edit {
         entry_id: i64,
         expected_end: i64,
+        end: i64,
+    },
+    ResolveRecovery {
+        entry_id: i64,
         end: i64,
     },
     Undo {

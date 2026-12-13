@@ -1,6 +1,6 @@
 use crate::{
     clock,
-    model::{Action, Snapshot},
+    model::{Action, Day, Snapshot},
     store::Store,
 };
 use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
@@ -8,15 +8,42 @@ use std::{
     env,
     fs::{self, File},
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard},
+    sync::{
+        atomic::{AtomicU32, Ordering},
+        Condvar, Mutex,
+    },
+    time::{Duration, Instant},
 };
 use tauri::{
-    Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
 };
 
+mod power;
+#[cfg(test)]
+mod session_tests;
+use power::Signal;
+
+const CHECKPOINT: Duration = Duration::from_secs(30);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Checkpoint {
+    entry_id: i64,
+    due: Instant,
+    failed: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum WorkerEvent {
+    None,
+    Interrupted,
+    CheckpointError(Option<i64>),
+}
+
 struct Session {
     store: Store,
+    power: power::Power,
+    checkpoint: Option<Checkpoint>,
     closing: bool,
     _lock: File,
 }
@@ -33,58 +60,190 @@ impl Session {
             .map_err(|_| "Нет доступа к каталогу приложения.")?;
         lock.try_lock()
             .map_err(|_| "Этот профиль уже открыт. Закройте другое окно и повторите запуск.")?;
+        let mut store = Store::open(&root.join("history.sqlite"))?;
+        store.recover_startup(chrono::Utc::now().timestamp())?;
+        if store.active_id()?.is_some() {
+            return Err("Не удалось восстановить прерванную запись.".into());
+        }
         Ok(Self {
-            store: Store::open(&root.join("history.sqlite"))?,
+            store,
+            power: power::Power::default(),
+            checkpoint: None,
             closing: false,
             _lock: lock,
         })
+    }
+
+    fn execute(
+        &mut self,
+        command_id: &str,
+        action: Action,
+        day: Day,
+        tick: Instant,
+    ) -> Result<Snapshot, String> {
+        if self.power.asleep() {
+            return Err("Дождитесь выхода компьютера из спящего режима.".into());
+        }
+        let snapshot = self.store.execute(command_id, action, day)?;
+        let active = snapshot
+            .entries
+            .iter()
+            .find(|e| e.end.is_none())
+            .map(|e| e.id);
+        // Naming another task or editing history must not postpone a checkpoint.
+        if self.checkpoint.map(|p| p.entry_id) != active {
+            self.checkpoint = active.map(|entry_id| Checkpoint {
+                entry_id,
+                due: tick + CHECKPOINT,
+                failed: false,
+            });
+        }
+        Ok(snapshot)
+    }
+
+    fn observe(&mut self, signal: Signal, now: i64, ticks: Option<u64>) -> Result<bool, String> {
+        if self.closing {
+            return Err("Приложение завершает работу.".into());
+        }
+        let resumed = self.power.update(&mut self.store, signal, now, ticks)?;
+        Ok(resumed && self.checkpoint.take().is_some())
+    }
+
+    fn save_due(&mut self, tick: Instant, now: i64, ticks: Option<u64>) -> WorkerEvent {
+        let Some(mut pending) = self.checkpoint.filter(|p| p.due <= tick) else {
+            return WorkerEvent::None;
+        };
+        pending.due = tick + CHECKPOINT;
+        self.checkpoint = Some(pending);
+        if !matches!(self.observe(Signal::Check, now, ticks), Ok(false)) {
+            return WorkerEvent::Interrupted;
+        }
+        if self.power.asleep() {
+            return WorkerEvent::None;
+        }
+        let failed = self.store.checkpoint(pending.entry_id, now).is_err();
+        if failed == pending.failed {
+            return WorkerEvent::None;
+        }
+        self.checkpoint = Some(Checkpoint { failed, ..pending });
+        WorkerEvent::CheckpointError(failed.then_some(pending.entry_id))
     }
 
     fn finish(&mut self, now: i64) -> Result<(), String> {
         if !self.closing {
             self.store.shutdown(now)?;
             self.closing = true;
+            self.checkpoint = None;
         }
         Ok(())
     }
 }
 
-type Shared = Mutex<Session>;
+struct Shared {
+    session: Mutex<Session>,
+    changed: Condvar,
+    deferred_width: AtomicU32,
+}
 
-fn session(state: &Shared) -> Result<MutexGuard<'_, Session>, String> {
-    let guard = state
-        .lock()
-        .map_err(|_| "Не удалось получить доступ к истории.")?;
-    if guard.closing {
-        return Err("Приложение завершает работу.".into());
+impl Shared {
+    fn access<T>(
+        &self,
+        app: &AppHandle,
+        signal: Signal,
+        now: i64,
+        op: impl FnOnce(&mut Session) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let mut session = self
+            .session
+            .lock()
+            .map_err(|_| "Не удалось получить доступ к истории.")?;
+        let previous = session.checkpoint;
+        let transition = session.observe(signal, now, power::sleep_ticks());
+        let notify =
+            matches!(transition, Ok(true)) || (transition.is_err() && signal != Signal::Check);
+        let result = transition.and_then(|_| op(&mut session));
+        if session.closing || previous != session.checkpoint {
+            self.changed.notify_one();
+        }
+        drop(session);
+        if notify {
+            let _ = app.emit("timer-interrupted", ());
+        }
+        result
     }
-    Ok(guard)
+
+    // Sleep indefinitely when paused. Re-check the current id and deadline under
+    // the same lock as execute and shutdown, including after a spurious wake.
+    fn worker(&self, app: &AppHandle) {
+        while let Ok(mut session) = self.session.lock() {
+            if session.closing {
+                break;
+            }
+            let Some(Checkpoint { due, .. }) = session.checkpoint else {
+                if self.changed.wait(session).is_err() {
+                    break;
+                }
+                continue;
+            };
+            let tick = Instant::now();
+            if tick < due {
+                if self.changed.wait_timeout(session, due - tick).is_err() {
+                    break;
+                }
+                continue;
+            }
+            let event =
+                session.save_due(tick, chrono::Utc::now().timestamp(), power::sleep_ticks());
+            drop(session);
+            match event {
+                WorkerEvent::None => {}
+                WorkerEvent::Interrupted => {
+                    let _ = app.emit("timer-interrupted", ());
+                }
+                WorkerEvent::CheckpointError(entry_id) => {
+                    let _ = app.emit("timer-checkpoint-error", entry_id);
+                }
+            }
+        }
+    }
 }
 
 #[tauri::command]
-fn snapshot(state: State<'_, Shared>) -> Result<Snapshot, String> {
-    session(&state)?.store.snapshot(clock::today()?)
+fn snapshot(app: AppHandle, state: State<'_, Shared>) -> Result<Snapshot, String> {
+    let day = clock::today()?;
+    state.access(&app, Signal::Check, day.now, |s| s.store.snapshot(day))
 }
 
 #[tauri::command]
 fn execute(
+    app: AppHandle,
     state: State<'_, Shared>,
     command_id: String,
     action: Action,
 ) -> Result<Snapshot, String> {
-    let mut profile = session(&state)?;
-    profile.store.execute(&command_id, action, clock::today()?)
+    let day = clock::today()?;
+    state.access(&app, Signal::Check, day.now, |s| {
+        s.execute(&command_id, action, day, Instant::now())
+    })
 }
 
 #[tauri::command]
 fn resize_view(window: WebviewWindow, mode: &str) -> Result<(), String> {
-    let width: f64 = match mode {
-        "panel" => 364.,
-        "rail" => 72.,
-        "day" => 980.,
+    let width: u32 = match mode {
+        "panel" => 364,
+        "rail" => 72,
+        "day" => 980,
         _ => return Err("Неизвестный вид окна.".into()),
     };
-    resize(&window, width).map_err(|_| "Не удалось изменить размер окна.".into())
+    let error = "Не удалось изменить размер окна.";
+    // Windows restores the old bounds if set_size runs while minimized.
+    let state = window.state::<Shared>();
+    if window.is_minimized().map_err(|_| error)? {
+        state.deferred_width.store(width, Ordering::Relaxed);
+        return Ok(());
+    }
+    state.deferred_width.store(0, Ordering::Relaxed);
+    resize(&window, f64::from(width)).map_err(|_| error.into())
 }
 
 fn resize(window: &WebviewWindow, width: f64) -> tauri::Result<()> {
@@ -134,7 +293,11 @@ fn profile_dir(app: &tauri::App) -> Result<PathBuf, String> {
 fn setup(app: &mut tauri::App) -> Result<(), String> {
     let root = profile_dir(app)?;
     let profile = Session::open(&root)?;
-    app.manage(Mutex::new(profile));
+    app.manage(Shared {
+        session: Mutex::new(profile),
+        changed: Condvar::new(),
+        deferred_width: AtomicU32::new(0),
+    });
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Time Tracker")
         .data_directory(root.join("webview"))
@@ -146,6 +309,13 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
         .build()
         .map_err(|_| "Не удалось создать окно. Проверьте установку WebView2.")?;
     resize(&window, 364.).map_err(|_| "Не удалось разместить окно.")?;
+    #[cfg(windows)]
+    power::install(&window)?;
+    let handle = app.handle().clone();
+    std::thread::Builder::new()
+        .name("timer-checkpoint".into())
+        .spawn(move || handle.state::<Shared>().worker(&handle))
+        .map_err(|_| "Не удалось запустить сохранение времени.")?;
     window.show().map_err(|_| "Не удалось открыть окно.".into())
 }
 
@@ -168,16 +338,27 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![snapshot, execute, resize_view])
         .on_window_event(|window, event| {
+            if let WindowEvent::Resized(size) = event {
+                if size.width > 0 && size.height > 0 {
+                    let state = window.state::<Shared>();
+                    let width = state.deferred_width.swap(0, Ordering::Relaxed);
+                    if width != 0 {
+                        if let Some(view) = window.get_webview_window(window.label()) {
+                            let _ = resize(&view, f64::from(width));
+                        }
+                    }
+                }
+                return;
+            }
             let WindowEvent::CloseRequested { api, .. } = event else {
                 return;
             };
             let state = window.state::<Shared>();
-            let now = chrono::Utc::now().timestamp();
             loop {
-                let saved = state
-                    .lock()
-                    .map_err(|_| "История недоступна.".to_string())
-                    .and_then(|mut s| s.finish(now));
+                // A failed exit keeps the timer running, including checkpoints.
+                let now = chrono::Utc::now().timestamp();
+                let saved =
+                    state.access(window.app_handle(), Signal::Check, now, |s| s.finish(now));
                 let Err(error) = saved else { break };
                 let response = MessageDialog::new()
                     .set_parent(window)
@@ -198,52 +379,5 @@ pub fn run() {
     if result.is_err() {
         startup_error("Не удалось запустить приложение.");
         std::process::exit(1);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::model::Day;
-
-    fn at(now: i64) -> Day {
-        Day {
-            start: 0,
-            end: 86400,
-            now,
-        }
-    }
-
-    #[test]
-    fn only_one_session_per_directory() {
-        let dir = tempfile::tempdir().unwrap();
-        let first = Session::open(dir.path()).unwrap();
-        assert!(Session::open(dir.path()).is_err());
-        drop(first);
-        assert!(Session::open(dir.path()).is_ok());
-    }
-
-    #[test]
-    fn close_confirms_stop_before_reopening() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut session = Session::open(dir.path()).unwrap();
-        session
-            .store
-            .execute(
-                "test-add",
-                Action::Add {
-                    name: "Review".into(),
-                    start: true,
-                },
-                at(100),
-            )
-            .unwrap();
-        session.finish(103).unwrap();
-        session.finish(115).unwrap();
-        drop(session);
-        let reopened = Session::open(dir.path()).unwrap();
-        let state = reopened.store.snapshot(at(115)).unwrap();
-        assert_eq!(state.tasks[0].seconds, 3);
-        assert_eq!(state.entries[0].end, Some(103));
     }
 }
