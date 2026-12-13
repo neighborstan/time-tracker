@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dailyText, groupTasks, jiraDuration, rowsForDay } from '../src/journalReport.ts'
+import { dailyText, groupTasks, jiraDuration, jiraKey, rowsForDay } from '../src/journalReport.ts'
 import { project } from '../src/model.ts'
 
 const date = '2026-12-10'
 const at = (hours, minutes = 0, seconds = 0) => new Date(2026, 11, 10, hours, minutes, seconds).getTime() / 1000
 const day = { start: at(0), end: at(24), now: at(24) }
-const task = { id: 1, name: 'WEB-142 Поиск заказов', seconds: 0 }
+const task = { id: 1, name: 'WEB-142 Поиск заказов', seconds: 0, color: 280, archived: false }
 
 test('a task total includes only its own intervals in chronological order', () => {
   const tasks = [task, { id: 2, name: 'Встреча', seconds: 0 }]
@@ -27,6 +27,44 @@ test('a task total includes only its own intervals in chronological order', () =
   assert.equal(dailyText(date, groups, true),
     '10 декабря · 03:45:00\n• WEB-142  Поиск заказов — 03:30:00\n• Встреча — 00:15:00')
   assert.equal(dailyText(date, groups, false), '10 декабря\n• WEB-142  Поиск заказов\n• Встреча')
+})
+
+test('a past day uses the latest name, key, color and archive state for each task ID', () => {
+  const entries = [
+    { id: 7, taskId: 1, start: at(9), end: at(9, 1) },
+    { id: 8, taskId: 2, start: at(9, 1), end: at(9, 3) },
+  ]
+  const data = { day, entries, seconds: 180 }
+  const other = { ...task, id: 2 }
+  const initial = rowsForDay(data, [task, other])
+  assert.deepEqual(initial.map(row => row.name), [task.name, task.name])
+
+  const changed = { ...task, name: 'API-75 Проверка ответа', color: 141, archived: true }
+  const rows = rowsForDay(data, [other, changed])
+  assert.deepEqual(rows.map(row => [row.name, row.color, row.archived]), [
+    [changed.name, 141, true], [other.name, 280, false],
+  ])
+  const groups = groupTasks(rows)
+  assert.deepEqual(groups.map(group => [group.id, group.key, group.color, group.archived, group.seconds]), [
+    [2, 'WEB-142', 280, false, 120], [1, 'API-75', 141, true, 60],
+  ])
+  assert.equal(jiraKey(changed.name), groups[1].key)
+  assert.equal(jiraKey('Проверить API-75'), null)
+  assert.deepEqual(groups.map(group => jiraDuration(group.seconds)), ['2m', '1m'])
+  assert.equal(dailyText(date, groups, true),
+    '10 декабря · 00:03:00\n• WEB-142  Поиск заказов — 00:02:00\n• API-75  Проверка ответа — 00:01:00')
+  const restored = rowsForDay(data, [{ ...changed, archived: false }, other])
+  assert.equal(restored[0].archived, false)
+  assert.equal(dailyText(date, groupTasks(restored), false), dailyText(date, groups, false))
+})
+
+test('old entries cannot reappear under a new task with the same name after deletion', () => {
+  const entries = [{ id: 7, taskId: 1, start: at(9), end: at(9, 1) }]
+  const data = { day, entries, seconds: 60 }
+  const replacement = { ...task, id: 3 }
+  assert.equal(rowsForDay(data, [{ ...task, archived: true }]).length, 1)
+  assert.deepEqual(rowsForDay(data, [replacement]), [])
+  assert.deepEqual(groupTasks(rowsForDay({ day, entries: [], seconds: 0 }, [replacement])), [])
 })
 
 test('identical names and keys stay separate, longest first and earliest first on a tie', () => {

@@ -1,0 +1,144 @@
+#newTask {
+  --edge: 12px;
+  --offset: 158px;
+  --top: clamp(var(--edge), 100dvh - 408px, var(--offset));
+  width: min(392px, 100vw - 2 * var(--edge));
+  max-width: none;
+  max-height: calc(100dvh - var(--top) - var(--edge));
+  margin: var(--top) auto auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 15px;
+  box-shadow: 0 12px 36px rgb(12 18 26 / .25);
+  font-size: 14px;
+  line-height: 1.35;
+}
+#newTask::backdrop { background: rgb(17 24 31 / .45) }
+#createForm { padding: 17px 20px 19px }
+#createForm .between { margin-bottom: 12px }
+#createForm h2 { font-size: 19px; font-weight: 600; letter-spacing: normal }
+#createForm button { flex: none; border-radius: 8px }
+#createForm :is(button, input):focus-visible { outline-width: 2px; outline-offset: 1px }
+#createForm .icon { width: 34px; height: 34px }
+#createForm .icon:hover { background: var(--hover); color: var(--secondary) }
+#createForm .icon svg { width: 16px; height: 16px }
+#createForm .task-fields { display: flex; gap: 8px }
+#createForm input { min-width: 0; flex: 1; border-radius: 8px; margin: 0; padding: 9px 10px }
+#createForm .task-fields button {
+  width: 59px;
+  min-height: 40px;
+  gap: 6px;
+  background: var(--surface);
+  color: var(--muted);
+}
+#createForm .task-fields button:is(:hover, [aria-expanded=true]) { background: var(--hover) }
+#createForm .task-fields span { width: 18px; height: 18px; border-radius: 50% }
+#createForm .task-fields svg { width: 15px; height: 15px }
+#createForm .task-fields [aria-expanded=true] svg { transform: rotate(180deg) }
+#taskHint { margin: 9px 0 0; font-size: 12px; overflow-wrap: anywhere }
+#taskHint[role=alert] {
+  margin-top: 12px;
+  background: var(--error-bg);
+  color: var(--error);
+  font-size: 13px;
+  padding: 10px;
+  border-radius: 8px;
+}
+#createForm .actions { margin-top: 17px; gap: 8px }
+#createForm .actions button { font-size: 13px; font-weight: 500; padding: 0 12px; height: 36px }
+#createForm .actions .primary { font-weight: 600 }
+
+#taskPalette {
+  margin-top: 9px;
+  padding: 6px 9px 8px;
+  background: var(--surface);
+  border-radius: 10px;
+  container-type: inline-size;
+}
+#taskPalette .task-swatches { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)) }
+#taskPalette .task-swatches button { height: 33px; min-width: 0; background: none }
+#taskPalette .task-swatches span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: white;
+  outline-offset: 2px;
+}
+#taskPalette .task-swatches :hover span { outline: 1px solid var(--muted) }
+#taskPalette .task-swatches [aria-pressed=true] span { outline: 2px solid var(--ink) }
+#taskPalette .task-swatches svg { width: 13px; height: 13px; stroke-width: 2.7 }
+#taskPalette .task-shade { display: flex; align-items: center; gap: 11px; margin-top: 4px; padding-left: 3px }
+#taskPalette .task-sample {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 30px;
+  background: var(--ink);
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .15px;
+}
+#taskPalette .icon { color: var(--secondary) }
+#taskPalette .icon svg { width: 17px; height: 17px }
+#taskPalette .task-color-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#taskPalette input[type=range] {
+  --tone: var(--ink);
+  --spectrum: var(--muted);
+  appearance: none;
+  padding: 0;
+  background: transparent;
+  border: none;
+  height: 32px;
+  cursor: pointer;
+}
+#taskPalette input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 8px;
+  background: var(--spectrum);
+}
+#taskPalette input::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 1.5px var(--panel-active), 0 1px 4px rgb(20 30 40 / .18);
+}
+
+@container (max-width: 261px) {
+  #taskPalette .task-swatches { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+}
+@media (max-width: 390px) {
+  #newTask { --edge: 9px; --offset: 128px }
+  #createForm { padding: 13px 15px }
+  #createForm .task-fields button { width: 53px; gap: 4px }
+}
+@media (max-width: 360px) {
+  #createForm .actions button { font-size: 12px; padding: 0 8px }
+}
+@media (pointer: coarse) {
+  #newTask { --offset: 104px }
+  #createForm button { min-width: 42px; min-height: 42px }
+  #createForm .between { margin-bottom: 5px }
+  #createForm .actions { margin-top: 7px }
+  #createForm input { font-size: 16px }
+  #createForm .task-fields button, #taskPalette .icon { min-width: 44px; min-height: 44px }
+  #taskPalette { padding: 3px 4px 5px }
+  #taskPalette .task-swatches { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+  #taskPalette .task-swatches button, #taskPalette input[type=range] { height: 44px }
+  #taskPalette .task-shade { gap: 8px }
+}

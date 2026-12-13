@@ -99,3 +99,19 @@ test('a lost reply cannot trap a saved decision in the dialog', async () => {
   await session.send({ type: 'resolveRecovery', entryId: 7, end: 300 })
   assert.equal(values.at(-1).recovery, null)
 })
+
+test('a task dialog handles its own error without a second global alert', async () => {
+  const local = []
+  const { session, errors, writes } = fixture({
+    write: async () => { throw 'История занята. Повторите попытку.' },
+  })
+  const archive = { type: 'archiveTask', taskId: 1, entryId: 7 }
+  await session.refresh()
+  assert.equal(await session.send(archive, message => local.push(message)), false)
+  assert.deepEqual(local, ['История занята. Повторите попытку.'])
+  assert.deepEqual(errors, [])
+  assert.equal(session.tick(new Date(300000)), active)
+  assert.equal(await session.send({ type: 'pause', entryId: 7 }), false)
+  assert.deepEqual(errors, local)
+  assert.deepEqual(writes, [true, false, true, false])
+})

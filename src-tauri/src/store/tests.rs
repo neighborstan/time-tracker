@@ -81,6 +81,7 @@ fn offline_workday_spans_midnight_and_survives_an_edit_and_restart() {
 
 fn add(name: &str, start: bool) -> Action {
     Action::Add {
+        color: 280,
         name: name.into(),
         start,
     }
@@ -440,3 +441,4 @@ fn forty_tasks_and_journal_use_a_single_aggregate() {
 
 mod interruptions;
 mod journal;
+mod tasks;

@@ -4,9 +4,10 @@ use std::{path::Path, time::Duration};
 
 mod journal;
 mod recovery;
+mod tasks;
 
 const APPLICATION_ID: i64 = 0x54524B52;
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 const SCHEMA: &str = "
     CREATE TABLE tasks (
         id INTEGER PRIMARY KEY,
@@ -82,13 +83,16 @@ impl Store {
                 tx.pragma_update(None, "application_id", APPLICATION_ID)
                     .map_err(storage_error)?;
             }
-            (APPLICATION_ID, 1 | SCHEMA_VERSION) => {}
+            (APPLICATION_ID, 1..=SCHEMA_VERSION) => {}
             _ => return Err("Эта версия приложения не поддерживает формат истории.".into()),
         }
         if version < 2 {
             tx.execute_batch(recovery::MIGRATION)
                 .map_err(storage_error)?;
-            tx.pragma_update(None, "user_version", 2)
+        }
+        if version < 3 {
+            tx.execute_batch(tasks::MIGRATION).map_err(storage_error)?;
+            tx.pragma_update(None, "user_version", SCHEMA_VERSION)
                 .map_err(storage_error)?;
         }
         tx.commit().map_err(storage_error)?;
@@ -146,21 +150,35 @@ fn apply(db: &Connection, id: i64, action: Action, day: &Day) -> Result<(), Stri
     }
     match action {
         Action::ResolveRecovery { entry_id, end } => recovery::resolve(db, entry_id, end, day.now),
-        Action::Add { name, start } => {
-            let name = name.trim();
-            if name.chars().count() > 90 || name.chars().any(char::is_control) {
-                return Err("Введите название до 90 символов в одну строку.".into());
-            }
-            db.execute(
-                "INSERT INTO tasks(name) VALUES (
-                    COALESCE(NULLIF(?1, ''), 'Задача ' || (SELECT COALESCE(MAX(id), 0) + 1 FROM tasks))
-                )", [name],
-            ).map_err(storage_error)?;
+        Action::Add { name, start, color } => {
+            let task_id = tasks::add(db, name.trim(), color)?;
             if start {
-                switch(db, db.last_insert_rowid(), day.now)?;
+                switch(db, task_id, day.now)?;
             }
             Ok(())
         }
+        Action::UpdateTask {
+            task_id,
+            name,
+            color,
+        } => tasks::update(db, task_id, name.trim(), color),
+        Action::ArchiveTask { task_id, entry_id } => tasks::archive(db, task_id, entry_id, day.now),
+        Action::RestoreTask { task_id } => tasks::restore(db, task_id),
+        Action::DeleteTask {
+            task_id,
+            expected_count,
+            expected_seconds,
+            confirm_entries,
+            expected_days,
+        } => tasks::delete(
+            db,
+            task_id,
+            expected_count,
+            expected_seconds,
+            confirm_entries,
+            &expected_days,
+            day.now,
+        ),
         Action::Start { task_id } => switch(db, task_id, day.now),
         Action::Pause { entry_id } => stop(db, Some(entry_id), day.now),
         Action::Edit {
@@ -196,6 +214,7 @@ fn apply(db: &Connection, id: i64, action: Action, day: &Day) -> Result<(), Stri
 }
 
 fn switch(db: &Connection, task_id: i64, now: i64) -> Result<(), String> {
+    tasks::require_status(db, task_id, false)?;
     let last = db
         .query_row(
             "SELECT task_id, started, ended FROM intervals ORDER BY started DESC, id DESC LIMIT 1",
@@ -222,7 +241,7 @@ fn switch(db: &Connection, task_id: i64, now: i64) -> Result<(), String> {
         }
     }
     db.execute(
-        "INSERT INTO intervals(task_id, started) VALUES (?1, ?2)",
+        "INSERT INTO intervals(id, task_id, started) SELECT next_entry, ?1, ?2 FROM next_ids",
         [task_id, now],
     )
     .map_err(storage_error)?;
@@ -298,6 +317,10 @@ fn query_snapshot(db: &Connection, day: Day) -> rusqlite::Result<(Snapshot, Opti
             SELECT id, task_id, started, ended FROM intervals
             WHERE started < ?2 AND (ended > ?1 OR ended IS NULL)
               AND (ended > started OR (ended IS NULL AND started <= ?3))
+         ), archive AS MATERIALIZED (
+            SELECT a.id, COUNT(i.id) AS entries, SUM(i.ended - i.started) AS seconds
+            FROM tasks a LEFT JOIN intervals i ON i.task_id = a.id AND i.ended IS NOT NULL
+            WHERE a.archived = 1 GROUP BY a.id
          )
          SELECT t.id, t.name, s.id, s.started, s.ended,
                 COALESCE(SUM(MIN(COALESCE(s.ended, ?3), ?2) - MAX(s.started, ?1))
@@ -305,8 +328,11 @@ fn query_snapshot(db: &Connection, day: Day) -> rusqlite::Result<(Snapshot, Opti
                 (SELECT edit_id FROM last_edit JOIN intervals i ON i.id = entry_id
                  WHERE i.started >= ?1 AND i.ended <= ?3),
                 interrupted.id, interrupted.task_id, interrupted.started, r.confirmed, r.returned, r.reason,
-                CASE WHEN r.reason IS NULL THEN r.confirmed END
-         FROM tasks t LEFT JOIN spans s ON s.task_id = t.id
+                CASE WHEN r.reason IS NULL THEN r.confirmed END,
+                next_ids.next_task, t.color, t.archived, COALESCE(a.entries, 0), COALESCE(a.seconds, 0)
+         FROM next_ids LEFT JOIN tasks t ON TRUE
+         LEFT JOIN spans s ON s.task_id = t.id
+         LEFT JOIN archive a ON a.id = t.id
          LEFT JOIN timer_state r ON r.slot = 1
          LEFT JOIN intervals interrupted ON r.returned IS NOT NULL AND interrupted.id = r.entry_id
          ORDER BY t.id",
@@ -317,8 +343,10 @@ fn query_snapshot(db: &Connection, day: Day) -> rusqlite::Result<(Snapshot, Opti
     let mut undo_id = None;
     let mut recovery = None;
     let mut active_checkpoint = None;
+    let mut next_task_id = None;
     while let Some(row) = rows.next()? {
-        let task_id = row.get(0)?;
+        next_task_id = Some(row.get(14)?);
+        let Some(task_id) = row.get(0)? else { continue };
         if tasks.is_empty() {
             undo_id = row.get(6)?;
             active_checkpoint = row.get(13)?;
@@ -338,6 +366,10 @@ fn query_snapshot(db: &Connection, day: Day) -> rusqlite::Result<(Snapshot, Opti
                 id: task_id,
                 name: row.get(1)?,
                 seconds: row.get(5)?,
+                color: row.get(15)?,
+                archived: row.get(16)?,
+                entry_count: row.get(17)?,
+                total_seconds: row.get(18)?,
             });
         }
         if let Some(id) = row.get(2)? {
@@ -352,6 +384,7 @@ fn query_snapshot(db: &Connection, day: Day) -> rusqlite::Result<(Snapshot, Opti
     entries.sort_unstable_by_key(|e| (e.start, e.id));
     let snapshot = Snapshot {
         day,
+        next_task_id: next_task_id.ok_or(rusqlite::Error::QueryReturnedNoRows)?,
         tasks,
         entries,
         undo_id,

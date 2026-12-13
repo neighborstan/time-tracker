@@ -112,7 +112,7 @@ fn one_range_read_splits_long_intervals_and_excludes_empty_spans() {
         .db
         .execute_batch(
             "
-        INSERT INTO tasks VALUES (1, 'А');
+        INSERT INTO tasks(id, name) VALUES (1, 'А');
         INSERT INTO intervals(task_id, started, ended) VALUES
           (1, -60, 0), (1, 0, 0), (1, 1, 172800), (1, 172800, 172800),
           (1, 172801, 172861), (1, 259190, 259201);

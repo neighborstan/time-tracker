@@ -18,6 +18,7 @@ fn running() -> (TempDir, Session, Instant) {
         .execute(
             "start",
             Action::Add {
+                color: 280,
                 name: "Почта".into(),
                 start: true,
             },
@@ -36,6 +37,7 @@ fn checkpoint_schedule_respects_activity_and_does_not_depend_on_the_window() {
         .execute(
             "add",
             Action::Add {
+                color: 280,
                 name: "Созвон".into(),
                 start: false,
             },
@@ -135,6 +137,7 @@ fn cannot_start_during_sleep_even_on_an_empty_profile() {
     let mut session = Session::open(dir.path()).unwrap();
     session.observe(Signal::Suspend, 100, Some(0)).unwrap();
     let start = Action::Add {
+        color: 280,
         name: "Почта".into(),
         start: true,
     };
@@ -248,6 +251,7 @@ fn close_confirms_stop_before_reopening() {
         .execute(
             "test-add",
             Action::Add {
+                color: 280,
                 name: "Review".into(),
                 start: true,
             },

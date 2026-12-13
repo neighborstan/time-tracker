@@ -15,10 +15,38 @@ pub struct JournalDay {
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct Task {
     pub id: i64,
     pub name: String,
     pub seconds: i64,
+    pub color: u16,
+    pub archived: bool,
+    pub entry_count: i64,
+    pub total_seconds: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExpectedDay {
+    pub date: String,
+    pub removed: i64,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct RemovalDay {
+    pub date: String,
+    pub before: i64,
+    pub removed: i64,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RemovalPreview {
+    pub task_id: i64,
+    pub count: i64,
+    pub seconds: i64,
+    pub days: Vec<RemovalDay>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -45,6 +73,7 @@ pub struct Recovery {
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub day: Day,
+    pub next_task_id: i64,
     pub tasks: Vec<Task>,
     pub entries: Vec<Entry>,
     pub undo_id: Option<i64>,
@@ -62,6 +91,26 @@ pub enum Action {
     Add {
         name: String,
         start: bool,
+        color: u16,
+    },
+    UpdateTask {
+        task_id: i64,
+        name: String,
+        color: u16,
+    },
+    ArchiveTask {
+        task_id: i64,
+        entry_id: Option<i64>,
+    },
+    RestoreTask {
+        task_id: i64,
+    },
+    DeleteTask {
+        task_id: i64,
+        expected_count: i64,
+        expected_seconds: i64,
+        confirm_entries: bool,
+        expected_days: Vec<ExpectedDay>,
     },
     Start {
         task_id: i64,

@@ -84,6 +84,7 @@
 #journal:has(.task-report) #sub { margin-bottom: 0 }
 
 #journal #entries {
+  container-type: inline-size;
   overflow: auto;
   scrollbar-width: thin;
   min-height: 0;
@@ -118,8 +119,32 @@
   color: var(--muted);
 }
 
-#journal .entry .cut {
+#journal .entry-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 7px;
+}
+
+#journal .entry-name .cut {
+  flex: 1;
   font-weight: 550;
+}
+
+#journal .archive-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+#journal .archive-tag svg { width: 13px; height: 13px }
+@container (max-width: 490px) {
+  #journal .archive-tag span { display: none }
 }
 
 #journal .entry .num:nth-child(4) {
@@ -127,7 +152,7 @@
   font-size: 13px;
 }
 
-#journal .entry svg {
+#journal .entry > svg {
   color: var(--muted);
   width: 15px;
   height: 15px;

@@ -102,7 +102,7 @@ function JiraPopover({ draft, close }: { draft: JiraValue; close: () => void }) 
     <div ref={popup} className="jira-popover" popover="auto" role="dialog" aria-label="Время для Jira"
       onToggle={event => { if (event.newState === 'closed') close() }}>
       <div id={title} className="jira-note">
-        <span className="cut" title={draft.task}>{draft.task}</span>
+        <span className="cut">{draft.task}</span>
         <span>· {dateLabel(draft.date)}</span>
         {draft.remainder > 0 && <span>· Остаток {draft.remainder} с</span>}
       </div>

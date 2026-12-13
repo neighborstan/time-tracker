@@ -1,202 +1,308 @@
-import { memo, useLayoutEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import type { Snapshot, Mode, Action } from './model'
-import { duration, color } from './model'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { duration, type Mode, type Snapshot } from './model'
+import { ManageRow, TimerRow } from './PanelRows'
+import type { SendAction } from './session'
+import { TaskConfirmation, TaskDecision } from './TaskConfirmation'
+import { TaskForm } from './TaskForm'
+import { TaskIcon } from './TaskIcon'
 import './panel.css'
 
 type Props = {
   snapshot: Snapshot
   mode: Mode
-  onMode: (mode: Mode) => Promise<void>
-  send: (action: Action) => Promise<boolean>
+  onMode: (mode: Mode) => Promise<boolean>
+  send: SendAction
   busy: boolean
 }
 
-const paths = {
-  brand: 'M12 2a10 10 0 1 0 10 10M12 6v6l4 2M17 3l4 4M20.5 3.5l-3 3',
-  mini: 'M4 5h16v14H4z M9 5v14',
-  restore: 'M4 5h16v14H4z M9 5v14 M12 12h5m-2-2 2 2-2 2',
-  show: 'M3 4h18v16H3z M9 4v16M13 9h5m-5 4h5',
-  hide: 'M3 4h18v16H3z M9 4v16 M17 9l-3 3 3 3',
-  add: 'M12 5v14M5 12h14',
-  close: 'M6 6l12 12M6 18L18 6',
-  play: 'M6 4l13 8-13 8z',
-  pause: 'M6 4h4v16H6z M14 4h4v16h-4z',
-}
-
-function Icon({ name }: { name: keyof typeof paths }) {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>
-}
-
-function initials(name: string) {
-  const words = name.trim().toUpperCase().split(/\s+/)
-  if (words.length >= 3) return words.slice(0, 3).map(word => Array.from(word)[0]).join('')
-  const [first = '', second = ''] = words
-  return Array.from(first).slice(0, second ? 2 : 3).join('') + (Array.from(second)[0] ?? '')
-}
-
-type RowProps = Snapshot['tasks'][number] & Pick<Props, 'send' | 'busy'> & {
-  entryId: number | null
-}
-
-const TaskRow = memo(function TaskRow({ id, name, seconds, entryId, send, busy }: RowProps) {
-  const active = entryId !== null
-
-  function toggle() {
-    if (busy) return
-    void send(entryId === null ? { type: 'start', taskId: id } : { type: 'pause', entryId })
-  }
-
-  return (
-    <button
-      type="button"
-      className={active ? 'task active' : 'task'}
-      title={name}
-      aria-pressed={active}
-      aria-disabled={busy}
-      aria-label={`${active ? 'Пауза' : 'Начать'} · ${name}`}
-      aria-describedby={`duration-${id}`}
-      onClick={toggle}
-    >
-      <span className="mark" style={{ color: color(id, 'panel') }}>{initials(name)}</span>
-      <span className="label cut">{name}</span>
-      <span className="num" id={`duration-${id}`}>{duration(seconds)}</span>
-      <span className="action"><Icon name={active ? 'pause' : 'play'} /></span>
-    </button>
-  )
-})
+type Management = { mode: Mode; scroll: number; archive: boolean }
+type Popup =
+  | { kind: 'form'; id: number | null }
+  | { kind: 'confirm'; id: number; entryId: number | null }
+  | { kind: 'retry'; id: number; toArchive: boolean; undo: boolean; message: string }
+type Notice = { message: string; undo?: { id: number; toArchive: boolean } }
 
 export function Panel({ snapshot, mode, onMode, send, busy }: Props) {
   const previous = useRef<Mode>('panel')
-  const dialog = useRef<HTMLDialogElement>(null)
-  const input = useRef<HTMLInputElement>(null)
+  const compactAdd = useRef(false)
   const list = useRef<HTMLDivElement>(null)
-  const [focusAfter, setFocusAfter] = useState<number | null>(null)
-  const [createError, setCreateError] = useState(false)
-  const { tasks, entries } = snapshot
+  const focus = useRef<{ id: string; scroll?: number } | null>(null)
+  const [management, setManagement] = useState<Management | null>(null)
+  const [popup, setPopup] = useState<Popup | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [resizing, setResizing] = useState(false)
+  const { tasks, entries, recovery } = snapshot
+  const blocked = busy || resizing || !!recovery
   const running = entries.find(entry => entry.end === null)
   const active = running && tasks.find(task => task.id === running.taskId)
+  const selected = popup && tasks.find(task => task.id === popup.id)
   const total = tasks.reduce((sum, task) => sum + task.seconds, 0)
+  const archived = tasks.filter(task => task.archived)
+  const archivedTime = archived.reduce((sum, task) => sum + task.seconds, 0)
+  const archive = management?.archive ?? false
+  const visible = archive
+    ? archived.sort((a, b) => Number(a.entryCount > 0) - Number(b.entryCount > 0))
+    : tasks.filter(task => !task.archived)
   const compact = mode === 'rail'
   const miniTitle = compact ? 'Развернуть список' : 'Свернуть до маркеров'
   const journalTitle = mode === 'day' ? 'Скрыть журнал' : 'Открыть журнал'
-  const statusTitle = active ? `Пауза · ${active.name}` : 'Выберите задачу для запуска'
+
+  async function resize(next: Mode) {
+    if (mode === next) return true
+    setResizing(true)
+    try {
+      return await onMode(next)
+    } finally {
+      setResizing(false)
+    }
+  }
 
   useLayoutEffect(() => {
-    if (focusAfter === null || tasks.length <= focusAfter || !list.current) return
-    dialog.current?.close()
-    list.current.scrollTop = list.current.scrollHeight
-    list.current.querySelector<HTMLButtonElement>('.task:last-child')?.focus({ preventScroll: true })
-    setFocusAfter(null)
-  }, [tasks.length, focusAfter])
+    if (recovery || (popup && popup.id !== null && !selected)) {
+      if (popup) setPopup(null)
+      return
+    }
+    if (popup || resizing) return
+    if (compactAdd.current) {
+      compactAdd.current = false
+      void resize('rail')
+      return
+    }
+    if (!focus.current) return
+    const { id, scroll } = focus.current
+    focus.current = null
+    if (scroll !== undefined && list.current) list.current.scrollTop = scroll
+    const target = document.getElementById(id)
+      ?? document.getElementById(management ? archive ? 'archiveTab' : 'panelTab' : 'add')
+    target?.focus({ preventScroll: true })
+    if (target && list.current?.contains(target)) target.scrollIntoView({ block: 'nearest' })
+  })
+
+  async function openPanel(action: 'add' | 'manage') {
+    if (blocked) return
+    const scroll = list.current?.scrollTop ?? 0
+    if (compact && !await resize('panel')) return
+    if (action === 'add') {
+      compactAdd.current = compact
+      focus.current = { id: 'add', scroll }
+      setPopup({ kind: 'form', id: null })
+    } else {
+      focus.current = { id: 'panelTab', scroll: 0 }
+      setManagement({ mode, scroll, archive: false })
+    }
+  }
+
+  async function finish(collapse = false) {
+    if (blocked || !management) return
+    if (!await resize(collapse ? 'rail' : management.mode)) return
+    if (collapse && management.mode !== 'rail') previous.current = mode
+    focus.current = { id: collapse ? 'mini' : 'manage', scroll: management.scroll }
+    setManagement(null)
+    setNotice(null)
+  }
 
   function toggleCompact() {
+    if (blocked) return
+    if (management) {
+      void finish(true)
+      return
+    }
     if (!compact) previous.current = mode
-    void onMode(compact ? previous.current : 'rail')
+    void resize(compact ? previous.current : 'rail')
   }
 
-  async function openCreate() {
-    if (busy) return
-    if (compact) {
-      await onMode('panel')
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-    }
-    if (!dialog.current || dialog.current.open || !input.current) return
-    setCreateError(false)
-    input.current.value = ''
-    dialog.current.showModal()
-    input.current.focus()
+  function selectArchive(next: boolean) {
+    if (blocked || !management || archive === next) return
+    focus.current = { id: next ? 'archiveTab' : 'panelTab', scroll: 0 }
+    setManagement({ ...management, archive: next })
+    setNotice(null)
   }
 
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy || !input.current) return
-    const start = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'start'
-    const name = input.current.value.trim()
-    if (await send({ type: 'add', name, start })) {
-      setFocusAfter(tasks.length)
-    } else {
-      setCreateError(true)
+  function openPopup(next: Popup) {
+    if (blocked) return
+    focus.current = { id: document.activeElement?.id || (archive ? 'archiveTab' : 'panelTab') }
+    setPopup(next)
+  }
+
+  function saved(id: number) {
+    if (management && archive) setManagement({ ...management, archive: false })
+    focus.current = { id: `panelTask-${id}` }
+    setPopup(null)
+    setNotice(null)
+  }
+
+  function moved(id: number, toArchive: boolean) {
+    focus.current = { id: 'undoMove' }
+    setPopup(null)
+    setNotice({
+      message: toArchive ? 'Задача в архиве' : 'Задача на панели',
+      undo: { id, toArchive: !toArchive },
+    })
+  }
+
+  async function move(id: number, toArchive: boolean, undo = false) {
+    if (blocked) return
+    if (toArchive && running?.taskId === id) {
+      openPopup({ kind: 'confirm', id, entryId: running.id })
+      return
     }
+    const ok = await send(toArchive
+      ? { type: 'archiveTask', taskId: id, entryId: null }
+      : { type: 'restoreTask', taskId: id }, message => {
+      const retry: Popup = { kind: 'retry', id, toArchive, undo, message }
+      if (popup?.kind === 'retry') setPopup(retry)
+      else openPopup(retry)
+    })
+    if (!ok) return
+    if (undo) {
+      setPopup(null)
+      focus.current = { id: `panelTask-${id}` }
+      setNotice(null)
+    } else moved(id, toArchive)
+  }
+
+  function confirmed(removedSeconds: number) {
+    if (popup?.kind !== 'confirm' || !selected) return
+    if (popup.entryId !== null) return moved(popup.id, true)
+    focus.current = { id: 'archiveTab' }
+    setPopup(null)
+    setNotice({ message: selected.entryCount ? `Удалено время · ${duration(removedSeconds)}` : 'Задача удалена' })
+  }
+
+  async function pause() {
+    if (blocked || !running || !await send({ type: 'pause', entryId: running.id })) return
+    document.getElementById(management ? 'done' : 'add')?.focus({ preventScroll: true })
   }
 
   return (
     <>
-      <aside id="panel" data-mode={mode} aria-label="Учёт времени">
+      <aside id="panel" data-mode={mode} aria-label="Учёт времени" onKeyDown={event => {
+        if (event.key === 'Escape' && management && !popup) void finish()
+      }}>
         <header className="line">
-          <div id="brand"><Icon name="brand" />Time Tracker</div>
+          <div id="brand"><TaskIcon name="brand" />Time Tracker</div>
           <div className="actions">
             <button type="button" className="icon" id="mini" aria-label={miniTitle} title={miniTitle}
-              onClick={toggleCompact}>
-              <Icon name={compact ? 'restore' : 'mini'} />
+              aria-disabled={blocked} onClick={toggleCompact}>
+              <TaskIcon name={compact ? 'restore' : 'mini'} />
             </button>
             <button type="button" className="icon" id="expand" aria-label={journalTitle} title={journalTitle}
-              aria-expanded={mode === 'day'} onClick={() => void onMode(mode === 'day' ? 'panel' : 'day')}>
-              <Icon name={mode === 'day' ? 'hide' : 'show'} />
+              aria-expanded={mode === 'day'} aria-disabled={blocked}
+              onClick={() => { if (!blocked) void resize(mode === 'day' ? 'panel' : 'day') }}>
+              <TaskIcon name={mode === 'day' ? 'hide' : 'show'} />
             </button>
           </div>
         </header>
         <div className="section">
-          <span>Задачи</span>
-          <button type="button" id="status" className={active ? 'on' : ''} title={statusTitle}
-            aria-label={active ? statusTitle : 'На паузе'} disabled={!active} aria-disabled={!active || busy}
-            onClick={() => {
-              if (!busy && running) void send({ type: 'pause', entryId: running.id })
-            }}>
-            {active ? (
-              <>
-                <span className="dot" />
-                <span className="cut">{active.name}</span>
-                <Icon name="pause" />
-              </>
-            ) : 'На паузе'}
+          {!compact && (management ? 'Управление' : (
+            <div className="section-title">
+              Задачи
+              <button type="button" id="manage" aria-label="Править задачи" aria-disabled={blocked}
+                onClick={() => void openPanel('manage')}>
+                <TaskIcon name="edit" />Править
+              </button>
+            </div>
+          ))}
+          <button type="button" id="status" className={active ? 'on' : ''} title={active ? 'Пауза' : undefined}
+            aria-label={active ? `Пауза · ${active.name}` : 'На паузе'} disabled={!active}
+            aria-disabled={!active || blocked} onClick={pause}>
+            {active && <span className="dot" />}
+            {!compact && <span className="cut">{active?.name ?? 'На паузе'}</span>}
+            {(active || compact) && <TaskIcon name="pause" />}
           </button>
         </div>
-        <div id="tasks" ref={list} role="group" aria-label="Выберите задачу для запуска или паузы">
-          {tasks.map(task => (
-            <TaskRow key={task.id} {...task} entryId={running?.taskId === task.id ? running.id : null}
-              send={send} busy={busy} />
+        {management && (
+          <div className="task-tabs" role="group" aria-label="Разделы задач">
+            <button type="button" id="panelTab" aria-label="На панели" aria-describedby="panelCount"
+              aria-pressed={!archive} aria-disabled={blocked} onClick={() => selectArchive(false)}>
+              На панели <span id="panelCount">{tasks.length - archived.length}</span>
+            </button>
+            <button type="button" id="archiveTab" aria-label="Архив" aria-describedby="archiveCount"
+              aria-pressed={archive} aria-disabled={blocked} onClick={() => selectArchive(true)}>
+              Архив <span id="archiveCount">{archived.length}</span>
+            </button>
+          </div>
+        )}
+        <div id="tasks" ref={list} role="group" aria-label={management
+          ? archive ? 'Задачи в архиве' : 'Задачи на панели'
+          : 'Выберите задачу для запуска или паузы'}>
+          {!visible.length && (
+            <div className="empty">
+              <TaskIcon name={archive ? 'archive' : 'manage'} />
+              <span className={compact ? 'announcement' : undefined}>
+                {archive ? 'Архив пуст' : 'На панели пока нет задач'}
+              </span>
+            </div>
+          )}
+          {visible.map(task => management ? (
+            <ManageRow key={task.id} task={task} active={active?.id === task.id} busy={blocked}
+              onEdit={() => openPopup({ kind: 'form', id: task.id })}
+              onMove={() => void move(task.id, !task.archived)}
+              onDelete={() => openPopup({ kind: 'confirm', id: task.id, entryId: null })} />
+          ) : (
+            <TimerRow key={task.id} task={task} compact={compact} entryId={running?.taskId === task.id ? running.id : null}
+              send={send} busy={blocked} />
           ))}
         </div>
-        <footer id="foot">
-          <button type="button" id="add" aria-label="Добавить задачу" title="Добавить задачу"
-            aria-haspopup="dialog" aria-disabled={busy} onClick={openCreate}>
-            <Icon name="add" /><span className="addword">Добавить</span>
-          </button>
-          <div>
-            <div className="fine">Сегодня</div>
-            <div className="num" id="total">{duration(total)}</div>
+        {notice && (
+          <div className="task-note" role="status">
+            <span className="cut">{notice.message}</span>
+            {notice.undo && <button type="button" id="undoMove" aria-disabled={blocked}
+              onClick={() => { if (notice.undo) void move(notice.undo.id, notice.undo.toArchive, true) }}>
+              Отменить
+            </button>}
+            <button type="button" className="icon" title="Закрыть сообщение" aria-label="Закрыть сообщение"
+              aria-disabled={blocked} onClick={() => {
+                if (blocked) return
+                focus.current = { id: 'done' }
+                setNotice(null)
+              }}>
+              <TaskIcon name="close" />
+            </button>
           </div>
+        )}
+        <footer id="foot">
+          <div className="actions">
+            {compact && <button type="button" className="icon" id="manage" title="Управление задачами"
+              aria-label="Управление задачами" aria-disabled={blocked} onClick={() => void openPanel('manage')}>
+              <TaskIcon name="manage" />
+            </button>}
+            {management && <button type="button" className="square primary" id="done" title="Готово"
+              aria-label="Готово" aria-disabled={blocked} onClick={() => void finish()}>
+              <TaskIcon name="check" />
+            </button>}
+            <button type="button" id="add" className={management ? 'square' : 'square primary'}
+              aria-label="Добавить" title="Добавить" aria-haspopup="dialog" aria-disabled={blocked}
+              onClick={() => void openPanel('add')}>
+              <TaskIcon name="add" />
+            </button>
+          </div>
+          {!compact && (
+            <div className="overall">
+              <div className="fine">Сегодня</div>
+              <div className="num" id="total">{duration(total)}</div>
+              {archivedTime > 0 && <div className="num archived-time">В архиве {duration(archivedTime)}</div>}
+            </div>
+          )}
         </footer>
         <span className="announcement" role="status">
           {active ? `Запущена задача ${active.name}` : 'Пауза'}
         </span>
       </aside>
-      <dialog id="newTask" ref={dialog} aria-labelledby="createTitle" aria-describedby="keep"
-        onCancel={event => { if (busy) event.preventDefault() }}>
-        <form id="createForm" onSubmit={create}>
-          <div className="between">
-            <h2 id="createTitle">Новая задача</h2>
-            <button className="icon close" type="button" aria-label="Отмена" disabled={busy}
-              onClick={() => dialog.current?.close()}>
-              <Icon name="close" />
-            </button>
-          </div>
-          <p id="keep">{active
-            ? `При добавлении «${active.name}» продолжится. Вторая кнопка сразу переключит таймер.`
-            : 'Можно оставить поле пустым и получить временное название.'}</p>
-          <label>
-            Название
-            <input id="name" ref={input} placeholder="Например, уточнить сроки" maxLength={90}
-              autoComplete="off" readOnly={busy} />
-          </label>
-          {createError && <p role="alert">Не удалось сохранить задачу. Повторите попытку.</p>}
-          <div className="actions">
-            <button className="primary" type="submit" value="keep" disabled={busy}>Добавить</button>
-            <button type="submit" value="start" disabled={busy}>Добавить и начать</button>
-          </div>
-        </form>
-      </dialog>
+      {!recovery && popup?.kind === 'form' && (popup.id === null || selected) && (
+        <TaskForm task={selected ?? null} snapshot={snapshot} busy={busy} send={send}
+          onClose={() => setPopup(null)} onSaved={saved} />
+      )}
+      {!recovery && popup?.kind === 'retry' && selected && (
+        <TaskDecision title="Изменения не сохранены" accept="Повторить" busy={busy}
+          onClose={() => setPopup(null)} onAccept={() => void move(popup.id, popup.toArchive, popup.undo)}>
+          <p role="alert">{popup.message}</p>
+        </TaskDecision>
+      )}
+      {!recovery && popup?.kind === 'confirm' && selected && (
+        <TaskConfirmation task={selected} snapshot={snapshot} entryId={popup.entryId} busy={busy} send={send}
+          onClose={() => setPopup(null)} onSaved={confirmed} />
+      )}
     </>
   )
 }

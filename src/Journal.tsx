@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DayNavigation } from './DayNavigation'
-import { TaskReport } from './TaskReport'
+import { ArchiveTag, TaskReport } from './TaskReport'
 import { clock, localSeconds, rowsForDay, type JournalRow } from './journalReport'
 import { dateLabel, localDate } from './journalDates'
 import { useJournalDay, type JournalDay } from './useJournalHistory'
 import type { Action, Entry, Snapshot } from './model'
-import { color, duration } from './model'
+import { duration } from './model'
+import { color } from './taskColors'
 import './journal.css'
 
 interface Props {
@@ -82,10 +83,10 @@ function Timeline({ rows, day, until, highlight }: TimelineProps) {
   return (
     <>
       <div id="band" aria-hidden="true">
-        {rows.map(({ entry, start, end, title }) => (
+        {rows.map(({ entry, start, end, title, color: tone }) => (
           <span key={entry.id} title={title} style={{
             left: percent(start - from), width: percent(end - start),
-            backgroundColor: color(entry.taskId),
+            backgroundColor: color(tone, 'journal'),
             opacity: highlight === null || entry.taskId === highlight ? 1 : .35,
           }} />
         ))}
@@ -152,7 +153,7 @@ function Editor({ entry, name, day, nextStart, total, close, send, busy }: Edito
         void save()
       }}>
         <div className="between">
-          <h2 id="editTitle" className="cut" title={name}>{name}</h2>
+          <h2 id="editTitle" className="cut">{name}</h2>
           <button type="button" className="icon" aria-label="Отмена" onClick={() => dialog.current?.close()}>
             <Icon name="close" />
           </button>
@@ -193,7 +194,9 @@ export function Journal({ snapshot, selectedDate, selectDate, expanded, toggleSt
   const past = date !== today
   const todaySeconds = snapshot.tasks.reduce((sum, task) => sum + task.seconds, 0)
   const zone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [snapshot.entries])
-  const revision = [zone, snapshot.day.start, snapshot.day.end, snapshot.recovery?.entryId].join('/')
+  // Adding a task advances both counters. Only deletion invalidates past intervals.
+  const removed = snapshot.nextTaskId - 1 - snapshot.tasks.length
+  const revision = [zone, snapshot.day.start, snapshot.day.end, snapshot.recovery?.entryId, removed].join('/')
   const history = useJournalDay(past ? date : null, revision)
   const data = past ? history.value : { day: snapshot.day, entries: snapshot.entries, seconds: todaySeconds }
 
@@ -228,7 +231,8 @@ interface DayProps extends Pick<Props, 'snapshot' | 'send' | 'busy' | 'byTask' |
 function DayEntries({ data, snapshot, past, date, byTask, setByTask, send, busy }: DayProps) {
   const { day, seconds: total } = data
   const rows = rowsForDay(data, snapshot.tasks)
-  const [expandedId, expand] = useState<number | null>(null)
+  const [selectedId, expand] = useState<number | null>(null)
+  const expandedId = selectedId !== null && rows.some(row => row.entry.taskId === selectedId) ? selectedId : null
 
   if (!rows.length) {
     return (
@@ -301,24 +305,27 @@ function Intervals({ rows, day, total, past, undoId, send, busy }: IntervalsProp
   return (
     <>
       <div id="entries" ref={list}>
-        {rows.map(({ entry, range, title, name, start, end }, i) => {
+        {rows.map(({ entry, range, title, from, to, name, color: tone, archived, start, end }, i) => {
           const active = entry.end === null
           const gap = (rows[i + 1]?.start ?? (past ? end : day.now)) - end
           const fields = <>
-            <span className="num range">{range}</span>
-            <span className="dot" style={{ backgroundColor: color(entry.taskId) }} />
-            <span className="cut">{name}</span>
+            <span className="num range" title={`${from} – ${to}`}>{range}</span>
+            <span className="dot" style={{ backgroundColor: color(tone, 'journal') }} />
+            <span className="entry-name">
+              <span className="cut">{name}</span>
+              {archived && <ArchiveTag />}
+            </span>
             <span className="num">{duration(end - start)}</span>
           </>
           return (
             <Fragment key={entry.id}>
               {past || (!active && entry.start < day.start)
-                ? <div className="entry readonly" title={past ? title : title + ' · Начало в предыдущие сутки'}>
+                ? <div className="entry readonly" title={past ? undefined : 'Начало в предыдущие сутки'}>
                     {fields}
                   </div>
                 : <button type="button" className={active ? 'entry current' : 'entry'}
-                    title={title + (active ? ' · Пауза' : ' · Изменить конец')}
-                    aria-label={`${active ? 'Пауза' : 'Изменить'} · ${title}`}
+                    title={active ? 'Пауза' : 'Изменить конец'}
+                    aria-label={`${active ? 'Пауза' : 'Изменить'} · ${title}${archived ? ' · В архиве' : ''}`}
                     aria-disabled={busy} onClick={() => select(entry)}>
                     {fields}
                     <Icon name={active ? 'pause' : 'edit'} />

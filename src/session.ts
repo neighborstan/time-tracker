@@ -68,7 +68,7 @@ export function createSession(bridge: Bridge) {
     return confirmed
   }
 
-  async function send(action: Action) {
+  async function send(action: Action, reportError = bridge.error) {
     if (writing) return false
     const request = ++revision
     let verifyRecovery = false
@@ -91,7 +91,7 @@ export function createSession(bridge: Bridge) {
     } catch (reason) {
       // The write may have succeeded even if its reply was lost.
       verifyRecovery = action.type === 'resolveRecovery'
-      if (request === revision && !verifyRecovery) bridge.error(errorText(reason))
+      if (request === revision && !verifyRecovery) reportError(errorText(reason))
       return false
     } finally {
       writing = false
@@ -102,3 +102,5 @@ export function createSession(bridge: Bridge) {
 
   return { refresh, interrupt, tick, send }
 }
+
+export type SendAction = ReturnType<typeof createSession>['send']

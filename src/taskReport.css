@@ -49,7 +49,7 @@
 }
 .report-task:focus-visible, .report-heading:focus-visible { outline-offset: -2px }
 .report-task svg { width: 16px; height: 16px; color: var(--muted) }
-.report-task[aria-expanded=true] svg { rotate: 90deg }
+.report-task[aria-expanded=true] > svg { rotate: 90deg }
 .report-name { flex: 1; display: flex; gap: 6px; align-items: center; min-width: 0 }
 .report-key {
   padding: 1px 5px;

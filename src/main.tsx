@@ -70,13 +70,15 @@ function App() {
   }
 
   const onMode = useCallback(async (next: Mode) => {
-    if (resizing.current) return
+    if (resizing.current) return false
     resizing.current = true
     try {
       await invoke('resize_view', { mode: next })
       setMode(next)
+      return true
     } catch {
       setError('Не удалось изменить размер окна.')
+      return false
     } finally {
       resizing.current = false
     }

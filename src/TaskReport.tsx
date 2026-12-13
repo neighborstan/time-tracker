@@ -1,16 +1,19 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { groupTasks, type JournalRow, type TaskGroup } from './journalReport'
-import { color, duration } from './model'
+import { countLabel, duration } from './model'
+import { color } from './taskColors'
+import { TaskIcon } from './TaskIcon'
 import { DailyButton, JiraTime } from './ReportText'
 import './taskReport.css'
 
 const previewSize = 3
 
-function countLabel(n: number, one: string, few: string, many: string) {
-  const last = n % 10
-  const teen = n % 100 >= 11 && n % 100 <= 14
-  const word = teen ? many : last === 1 ? one : last >= 2 && last <= 4 ? few : many
-  return n + ' ' + word
+export function ArchiveTag() {
+  return (
+    <span className="archive-tag" role="img" aria-label="В архиве" title="В архиве">
+      <TaskIcon name="archive" /><span>В архиве</span>
+    </span>
+  )
 }
 
 function intervals(n: number) {
@@ -28,11 +31,12 @@ function Arrow({ back = false }: { back?: boolean }) {
 function TaskName({ group }: { group: TaskGroup }) {
   return (
     <>
-      <span className="dot" style={{ backgroundColor: color(group.id) }} />
+      <span className="dot" style={{ backgroundColor: color(group.color, 'journal') }} />
       <span className="report-name">
         {group.label && <span className="cut">{group.label}</span>}
         {group.key && <span className="report-key cut">{group.key}</span>}
       </span>
+      {group.archived && <ArchiveTag />}
     </>
   )
 }
@@ -50,7 +54,7 @@ function Periods({ group, preview = false }: { group: TaskGroup; preview?: boole
   const rows = preview ? group.rows.slice(0, previewSize) : group.rows
   return (
     <table className="report-periods num" aria-label={'Интервалы · ' + group.name}
-      style={{ borderLeftColor: color(group.id) }}>
+      style={{ borderLeftColor: color(group.color, 'journal') }}>
       <thead>
         <tr><th>Начало</th><th>Конец</th><th>Длительность</th></tr>
       </thead>
@@ -76,8 +80,8 @@ interface Props {
 
 export function TaskReport({ rows, date, today, now, expandedId, expand }: Props) {
   const groups = groupTasks(rows)
-  const [detail, setDetail] = useState(false)
-  const current = detail ? groups.find(group => group.id === expandedId) : undefined
+  const [detailId, setDetailId] = useState<number | null>(null)
+  const current = detailId === null ? undefined : groups.find(group => group.id === detailId)
   const list = useRef<HTMLDivElement>(null)
   const opened = useRef<HTMLDivElement>(null)
   const more = useRef<HTMLButtonElement>(null)
@@ -94,22 +98,22 @@ export function TaskReport({ rows, date, today, now, expandedId, expand }: Props
     } else {
       opened.current?.scrollIntoView({ block: 'nearest' })
     }
-  }, [expandedId, detail])
+  }, [expandedId, detailId])
 
   function showAll() {
     position.current = list.current?.scrollTop ?? 0
-    setDetail(true)
+    setDetailId(expandedId)
   }
 
   if (current) {
-    const close = () => setDetail(false)
+    const close = () => setDetailId(null)
     return (
       <section className="task-report" aria-label={current.name} onKeyDown={event => {
         if (event.key === 'Escape' && !document.querySelector(':popover-open')) close()
       }}>
         <div className="report-row report-detail">
-          <button type="button" className="report-heading" onClick={close} title={current.name}
-            aria-label={'К задачам · ' + current.name}>
+          <button type="button" className="report-heading" onClick={close}
+            aria-label={'К задачам · ' + current.name + (current.archived ? ' · В архиве' : '')}>
             <Arrow back /><TaskName group={current} /><Total group={current} />
           </button>
           <JiraTime group={current} date={date} />
@@ -139,7 +143,7 @@ export function TaskReport({ rows, date, today, now, expandedId, expand }: Props
           return (
             <div className="report-group" key={group.id} ref={selected ? opened : null}>
               <div className="report-row">
-                <button type="button" className="report-task" aria-expanded={selected} title={group.name}
+                <button type="button" className="report-task" aria-expanded={selected}
                   onClick={() => expand(selected ? null : group.id)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                   <TaskName group={group} />

@@ -1,6 +1,6 @@
 use crate::{
     clock,
-    model::{Action, Day, JournalDay, Snapshot},
+    model::{Action, Day, JournalDay, RemovalPreview, Snapshot},
     store::Store,
 };
 use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
@@ -239,6 +239,11 @@ fn execute(
 }
 
 #[tauri::command]
+fn task_removal_preview(state: State<'_, Shared>, task_id: i64) -> Result<RemovalPreview, String> {
+    state.read_history(|store| store.task_removal_preview(task_id, chrono::Local::now()))
+}
+
+#[tauri::command]
 fn journal_day(state: State<'_, Shared>, date: &str) -> Result<JournalDay, String> {
     let day = clock::past_days(date, 1, chrono::Local::now())?[0];
     state.read_history(|store| store.journal_day(day))
@@ -362,6 +367,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             snapshot,
             execute,
+            task_removal_preview,
             journal_day,
             journal_totals,
             resize_view

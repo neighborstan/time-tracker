@@ -1,10 +1,9 @@
 import { dateLabel } from './journalDates.ts'
-import { duration, type Entry, type Snapshot } from './model.ts'
+import { duration, type Entry, type Snapshot, type Task } from './model.ts'
 import type { JournalDay } from './useJournalHistory'
 
-export interface JournalRow {
+export interface JournalRow extends Pick<Task, 'name' | 'color' | 'archived'> {
   entry: Entry
-  name: string
   start: number
   end: number
   from: string
@@ -13,9 +12,7 @@ export interface JournalRow {
   title: string
 }
 
-export interface TaskGroup {
-  id: number
-  name: string
+export interface TaskGroup extends Pick<Task, 'id' | 'name' | 'color' | 'archived'> {
   key: string | null
   label: string
   seconds: number
@@ -33,24 +30,30 @@ export function clock(timestamp: number) {
 }
 
 export function rowsForDay({ day, entries }: JournalDay, tasks: Snapshot['tasks']): JournalRow[] {
-  const names = new Map(tasks.map(task => [task.id, task.name]))
+  const byId = new Map(tasks.map(task => [task.id, task]))
   const now = Math.min(day.end, day.now)
   return entries
     .filter(entry => entry.start < day.end && entry.start <= now &&
       (entry.end === null || entry.end > day.start))
     .sort((a, b) => a.start - b.start)
-    .map(entry => {
+    .flatMap(entry => {
+      const task = byId.get(entry.taskId)
+      if (!task) return []
+      const { name, color, archived } = task
       const start = Math.max(day.start, entry.start)
       const end = Math.min(entry.end ?? now, now)
-      const name = names.get(entry.taskId) ?? ''
       const from = clock(start)
       const to = entry.end === null ? 'сейчас' : end === day.end ? '24:00:00' : clock(end)
       return {
-        entry, name, start, end, from, to,
+        entry, name, color, archived, start, end, from, to,
         range: `${from.slice(0, 5)} – ${to === 'сейчас' ? to : to.slice(0, 5)}`,
         title: `${name} · ${from} – ${to}`,
       }
     })
+}
+
+export function jiraKey(name: string): string | null {
+  return name.match(/^[A-Z][A-Z0-9_]*-\d+(?=\s|$)/)?.[0] ?? null
 }
 
 export function groupTasks(rows: JournalRow[]): TaskGroup[] {
@@ -59,10 +62,10 @@ export function groupTasks(rows: JournalRow[]): TaskGroup[] {
     const id = row.entry.taskId
     let group = groups.get(id)
     if (!group) {
-      const { name } = row
-      const key = name.match(/^[A-Z][A-Z0-9_]*-\d+(?=\s|$)/)?.[0] ?? null
+      const { name, color, archived } = row
+      const key = jiraKey(name)
       const label = key ? name.slice(key.length).trimStart() : name
-      group = { id, name, key, label, seconds: 0, active: false, rows: [] }
+      group = { id, name, color, archived, key, label, seconds: 0, active: false, rows: [] }
       groups.set(id, group)
     }
     group.rows.push(row)

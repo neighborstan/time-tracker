@@ -1,0 +1,71 @@
+#taskConfirmation {
+  width: min(390px, calc(100vw - 20px));
+  max-width: none;
+  max-height: calc(100dvh - 20px);
+  padding: 18px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 15px;
+}
+#taskConfirmation h2 { font-size: 19px }
+#taskConfirmation .icon { flex: none }
+#taskConfirmation .confirmation-task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  color: var(--secondary);
+  border-radius: 10px;
+  padding: 11px;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+#taskConfirmation .confirmation-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--panel-active);
+  font-size: 11px;
+  font-weight: 700;
+}
+#taskConfirmation .fine { display: block; font-size: 12px; font-weight: 400; margin-top: 2px }
+#taskConfirmation p { font-size: 13px; margin: 10px 0 }
+#taskConfirmation [role="alert"] {
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--error);
+  background: var(--error-bg);
+}
+#taskConfirmation [role="alert"] button { text-decoration: underline }
+#taskConfirmation .affected-days { overflow-y: auto; max-height: min(166px, 30dvh); scrollbar-width: thin }
+#taskConfirmation .affected-days:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px }
+#taskConfirmation table { width: 100%; font-size: 13px; border-spacing: 0; text-align: right }
+#taskConfirmation :is(td, th) { padding: 6px 5px; border-bottom: 1px solid var(--line) }
+#taskConfirmation th { position: sticky; top: 0; background: white; font-size: 12px; color: var(--muted); font-weight: 400 }
+#taskConfirmation :is(td, th):first-child { text-align: left; white-space: normal }
+#taskConfirmation td:last-child { font-weight: 600 }
+#taskConfirmation label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+  min-height: 32px;
+  font-weight: 500;
+  cursor: pointer;
+}
+#taskConfirmation input { width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--error) }
+#taskConfirmation .actions { margin-top: 14px; gap: 8px }
+#taskConfirmation .actions button { font-size: 13px; padding: 8px 12px }
+#taskConfirmation .danger:enabled { color: white; background: var(--error) }
+#taskConfirmation .danger:enabled:hover { background: #991e2c }
+@media (max-width: 390px) {
+  #taskConfirmation { padding: 13px 15px }
+  #taskConfirmation .confirmation-task { font-size: 13px; gap: 7px; padding: 8px }
+  #taskConfirmation :is(td, th) { font-size: 12px; padding: 6px 3px }
+  #taskConfirmation .actions button { padding: 8px 9px }
+}
