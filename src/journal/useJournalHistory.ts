@@ -1,11 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { useCallback, useEffect, useReducer, useState } from 'react'
 import { daysBetween } from './journalDates'
-import type { Snapshot } from './model'
-
-export interface JournalDay extends Pick<Snapshot, 'day' | 'entries'> {
-  seconds: number
-}
+import type { JournalDay } from '../model'
 
 type Read<T> = () => Promise<T>
 

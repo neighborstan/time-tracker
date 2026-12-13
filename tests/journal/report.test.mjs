@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dailyText, groupTasks, jiraDuration, jiraKey, rowsForDay } from '../src/journalReport.ts'
-import { project } from '../src/model.ts'
+import { dailyText, groupTasks, rowsForDay } from '../../src/journal/report/journalReport.ts'
+import { project } from '../../src/model.ts'
+import { jiraDuration, jiraKey } from '../../src/shared/jira.ts'
 
 const date = '2026-12-10'
 const at = (hours, minutes = 0, seconds = 0) => new Date(2026, 11, 10, hours, minutes, seconds).getTime() / 1000

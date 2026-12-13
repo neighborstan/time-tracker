@@ -4,7 +4,7 @@ import {
   dateLabel, daysBetween, fullDate, keyboardDate, monthLabel, monthStart,
   periodStart, shiftDate, shortDays, weekday, weekdays,
 } from './journalDates'
-import { duration } from './model'
+import { duration } from '../model'
 import { useJournalTotals } from './useJournalHistory'
 import './dayNavigation.css'
 

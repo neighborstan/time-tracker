@@ -1,7 +1,7 @@
 import { memo } from 'react'
-import { duration, initials, recordCount, type Action, type Task } from './model'
-import { color } from './taskColors'
-import { TaskIcon } from './TaskIcon'
+import { duration, initials, recordCount, type Action, type Task } from '../model'
+import { color } from '../shared/taskColors'
+import { TaskIcon } from '../shared/TaskIcon'
 
 function Marker({ task }: { task: Task }) {
   return (

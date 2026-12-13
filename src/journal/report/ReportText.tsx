@@ -1,7 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { dateLabel, fullDate } from './journalDates'
-import { clock, dailyText, jiraDuration, type TaskGroup } from './journalReport'
+import { dateLabel, fullDate } from '../journalDates'
+import { clock, dailyText, type TaskGroup } from './journalReport'
+import { jiraDuration } from '../../shared/jira'
 import './reportText.css'
 
 const paths = {

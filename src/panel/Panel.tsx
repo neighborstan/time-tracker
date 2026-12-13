@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { duration, type Mode, type Snapshot } from './model'
+import { duration, type Mode, type Snapshot } from '../model'
 import { ManageRow, TimerRow } from './PanelRows'
-import type { SendAction } from './session'
-import { TaskConfirmation, TaskDecision } from './TaskConfirmation'
-import { TaskForm } from './TaskForm'
-import { TaskIcon } from './TaskIcon'
+import type { SendAction } from '../session'
+import { TaskConfirmation, TaskDecision } from '../tasks/TaskConfirmation'
+import { TaskForm } from '../tasks/TaskForm'
+import { TaskIcon } from '../shared/TaskIcon'
 import './panel.css'
 
 type Props = {

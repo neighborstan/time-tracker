@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readStripExpanded, saveStripExpanded } from '../src/journalView.ts'
+import { readStripExpanded, saveStripExpanded } from '../../src/journal/journalView.ts'
 
 function profile() {
   const values = new Map()

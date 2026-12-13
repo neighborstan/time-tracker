@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { deletion } from '../src/taskRemoval.ts'
-import { initials, recordCount } from '../src/model.ts'
+import { deletion } from '../../src/tasks/taskRemoval.ts'
+import { initials, recordCount } from '../../src/model.ts'
 
 const archived = { id: 8, archived: true, entryCount: 1, totalSeconds: 180 }
 const preview = {

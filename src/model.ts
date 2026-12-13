@@ -35,6 +35,10 @@ export interface Snapshot {
   recovery: Recovery | null
 }
 
+export interface JournalDay extends Pick<Snapshot, 'day' | 'entries'> {
+  seconds: number
+}
+
 export type Action =
   | { type: 'add'; name: string; start: boolean; color: number }
   | { type: 'updateTask'; taskId: number; name: string; color: number }

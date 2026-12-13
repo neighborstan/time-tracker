@@ -1,4 +1,4 @@
-import type { Action, Task } from './model'
+import type { Action, Task } from '../model'
 
 export interface RemovalPreview {
   taskId: number

@@ -1,4 +1,5 @@
 use super::*;
+use crate::model::Recovery;
 
 fn resolve(entry_id: i64, end: i64) -> Action {
     Action::ResolveRecovery { entry_id, end }

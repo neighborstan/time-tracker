@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chooseColor, color, colorName, presets, toneCount } from '../src/taskColors.ts'
+import { chooseColor, color, colorName, presets, toneCount } from '../../src/shared/taskColors.ts'
 
 test('the six original task colors keep their appearance on both surfaces', () => {
   for (const [index, panel, journal] of [

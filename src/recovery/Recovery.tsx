@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { Recovery } from './model'
-import { duration } from './model'
+import type { Recovery } from '../model'
+import { duration } from '../model'
 import type { LocalTime } from './recoveryTime'
 import { localTime, offsetLabel, recoveryEnd } from './recoveryTime'
 import './recovery.css'

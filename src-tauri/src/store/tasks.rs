@@ -1,4 +1,4 @@
-use super::{recovery, stop, storage_error, Store};
+use super::{intervals, recovery, storage_error, Store};
 use crate::clock;
 use crate::model::{Day, ExpectedDay, RemovalDay, RemovalPreview};
 use chrono::{DateTime, Local, TimeZone};
@@ -102,7 +102,7 @@ pub(super) fn archive(
         return Err("Активная запись изменилась. Проверьте задачу.".into());
     }
     if running.is_some() {
-        stop(db, running, now)?;
+        intervals::stop(db, running, now)?;
     }
     set_archived(db, id, true)
 }

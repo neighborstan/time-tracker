@@ -9,7 +9,7 @@
     "build:web": "npm run check && vite build",
     "build": "npm run build:web && cargo build --manifest-path src-tauri/Cargo.toml --release --locked",
     "start": "npm run build:web && cargo run --manifest-path src-tauri/Cargo.toml --release --locked",
-    "test": "npm run build:web && node --experimental-strip-types --test tests/*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml --release --locked",
+    "test": "npm run build:web && node --experimental-strip-types --test \"tests/**/*.test.mjs\" && cargo test --manifest-path src-tauri/Cargo.toml --release --locked",
     "lint:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --manifest-path src-tauri/Cargo.toml --release --locked --all-targets -- -D warnings"
   },
   "dependencies": {

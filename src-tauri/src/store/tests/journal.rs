@@ -1,5 +1,6 @@
 use super::*;
 use crate::clock::past_days;
+use crate::model::Entry;
 use chrono::DateTime;
 use std::sync::atomic::{AtomicUsize, Ordering};
 

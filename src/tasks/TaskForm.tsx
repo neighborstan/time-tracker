@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { jiraKey } from './journalReport'
-import { initials, type Snapshot, type Task } from './model'
-import type { SendAction } from './session'
-import { TaskIcon } from './TaskIcon'
-import { chooseColor, color, colorName, presets, toneCount } from './taskColors'
+import { jiraKey } from '../shared/jira'
+import { initials, type Snapshot, type Task } from '../model'
+import type { SendAction } from '../session'
+import { TaskIcon } from '../shared/TaskIcon'
+import { chooseColor, color, colorName, presets, toneCount } from '../shared/taskColors'
 import './taskForm.css'
 
 interface Props {

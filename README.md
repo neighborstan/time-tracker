@@ -63,3 +63,30 @@ npm run build
 ```
 
 </details>
+
+<details>
+<summary><strong>Структура проекта и тесты</strong></summary>
+
+В [src/](src/) находится интерфейс на React и TypeScript. Добавляйте компоненты и стили рядом с кодом соответствующей функции.
+
+| Каталог | Назначение |
+| --- | --- |
+| [panel/](src/panel/) | Панель таймера и компактный режим |
+| [tasks/](src/tasks/) | Создание, правка, архив и удаление задач |
+| [journal/](src/journal/) | Календарь, история и правка интервалов |
+| [journal/report/](src/journal/report/) | Сводка по задачам, текст для daily и время для Jira |
+| [recovery/](src/recovery/) | Подтверждение времени после сна или сбоя |
+| [shared/](src/shared/) | Общие функции для дат и Jira, цвета и значки |
+
+В [src-tauri/src/](src-tauri/src/) находится код на Rust. [desktop.rs](src-tauri/src/desktop.rs) регистрирует команды Tauri. Его [подмодули](src-tauri/src/desktop/) управляют окном, сеансом и событиями питания. [store.rs](src-tauri/src/store.rs) открывает SQLite и управляет транзакциями. Операции с данными сгруппированы в [store/](src-tauri/src/store/).
+
+Тесты TypeScript размещайте в [tests/](tests/) по тем же разделам с именами `*.test.mjs`. Модульные тесты Rust храните рядом с проверяемым кодом под `#[cfg(test)]`.
+
+Запустите тесты и проверки Rust из корня проекта после установки зависимостей.
+
+```powershell
+npm test
+npm run lint:rust
+```
+
+</details>

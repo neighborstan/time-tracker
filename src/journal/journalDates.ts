@@ -5,12 +5,6 @@ const month = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', month: 'long' 
 export const weekdays = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье']
 export const shortDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
-export function localDate(seconds: number) {
-  const local = new Date(seconds * 1000)
-  return [local.getFullYear().toString().padStart(4, '0'), String(local.getMonth() + 1).padStart(2, '0'),
-    String(local.getDate()).padStart(2, '0')].join('-')
-}
-
 // ISO date-only strings give UTC calendar coordinates, independent of local clock changes.
 export function daysBetween(from: string, to: string) {
   return (Date.parse(to) - Date.parse(from)) / dayMs

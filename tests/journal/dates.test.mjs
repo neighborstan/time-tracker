@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  dateLabel, daysBetween, fullDate, keyboardDate, localDate, monthLabel, monthStart, periodStart, shiftDate, weekday,
-} from '../src/journalDates.ts'
+  dateLabel, daysBetween, fullDate, keyboardDate, monthLabel, monthStart, periodStart, shiftDate, weekday,
+} from '../../src/journal/journalDates.ts'
+import { localDate } from '../../src/shared/dates.ts'
 
 test('Monday keeps the previous Friday in the same seven-day period', () => {
   const today = '2026-12-14'

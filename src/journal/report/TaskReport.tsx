@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { groupTasks, type JournalRow, type TaskGroup } from './journalReport'
-import { countLabel, duration } from './model'
-import { color } from './taskColors'
-import { TaskIcon } from './TaskIcon'
+import { countLabel, duration } from '../../model'
+import { color } from '../../shared/taskColors'
+import { TaskIcon } from '../../shared/TaskIcon'
 import { DailyButton, JiraTime } from './ReportText'
 import './taskReport.css'
 

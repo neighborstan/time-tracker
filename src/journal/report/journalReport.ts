@@ -1,6 +1,6 @@
-import { dateLabel } from './journalDates.ts'
-import { duration, type Entry, type Snapshot, type Task } from './model.ts'
-import type { JournalDay } from './useJournalHistory'
+import { dateLabel } from '../journalDates.ts'
+import { duration, type Entry, type JournalDay, type Snapshot, type Task } from '../../model.ts'
+import { jiraKey } from '../../shared/jira.ts'
 
 export interface JournalRow extends Pick<Task, 'name' | 'color' | 'archived'> {
   entry: Entry
@@ -52,10 +52,6 @@ export function rowsForDay({ day, entries }: JournalDay, tasks: Snapshot['tasks'
     })
 }
 
-export function jiraKey(name: string): string | null {
-  return name.match(/^[A-Z][A-Z0-9_]*-\d+(?=\s|$)/)?.[0] ?? null
-}
-
 export function groupTasks(rows: JournalRow[]): TaskGroup[] {
   const groups = new Map<number, TaskGroup>()
   for (const row of rows) {
@@ -73,13 +69,6 @@ export function groupTasks(rows: JournalRow[]): TaskGroup[] {
     group.active ||= row.entry.end === null
   }
   return [...groups.values()].sort((a, b) => b.seconds - a.seconds || a.rows[0].start - b.rows[0].start)
-}
-
-export function jiraDuration(seconds: number): string | null {
-  if (seconds < 60) return null
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor(seconds / 60) % 60
-  return [hours && `${hours}h`, minutes && `${minutes}m`].filter(Boolean).join(' ')
 }
 
 export function dailyText(date: string, groups: TaskGroup[], withTime: boolean) {
