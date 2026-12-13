@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './base.css'
 import { Journal } from './Journal'
+import { readStripExpanded, saveStripExpanded } from './journalView'
 import { Panel } from './Panel'
 import { RecoveryDialog } from './Recovery'
 import type { Mode, Snapshot } from './model'
@@ -13,6 +14,8 @@ import { createSession } from './session'
 function App() {
   const [snapshot, display] = useState<Snapshot | null>(null)
   const [mode, setMode] = useState<Mode>('panel')
+  const [journalDate, selectDate] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState(readStripExpanded)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [checkpointError, setCheckpointError] = useState<number | null>(null)
@@ -60,6 +63,11 @@ function App() {
     }
   }, [session])
 
+  function toggleStrip() {
+    setExpanded(!expanded)
+    saveStripExpanded(!expanded)
+  }
+
   const onMode = useCallback(async (next: Mode) => {
     if (resizing.current) return
     resizing.current = true
@@ -86,7 +94,8 @@ function App() {
       {snapshot && <>
         <Panel snapshot={snapshot} mode={visibleMode} onMode={onMode} send={session.send} busy={busy || !!recovery} />
         {visibleMode === 'day' &&
-          <Journal key={snapshot.day.start} snapshot={snapshot} send={session.send} busy={busy || !!recovery} />}
+          <Journal key={snapshot.day.start} snapshot={snapshot} send={session.send} busy={busy || !!recovery}
+            selectedDate={journalDate} selectDate={selectDate} expanded={expanded} toggleStrip={toggleStrip} />}
         {recovery && <RecoveryDialog key={recovery.entryId} recovery={recovery}
           taskName={snapshot.tasks.find(task => task.id === recovery.taskId)?.name ?? 'Задача'}
           save={async end => {

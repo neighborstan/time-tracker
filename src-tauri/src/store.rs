@@ -2,6 +2,7 @@ use crate::model::{Action, Day, Entry, Recovery, Snapshot, Task};
 use rusqlite::{params, Connection, ErrorCode, OptionalExtension, TransactionBehavior};
 use std::{path::Path, time::Duration};
 
+mod journal;
 mod recovery;
 
 const APPLICATION_ID: i64 = 0x54524B52;

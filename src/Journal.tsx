@@ -1,24 +1,23 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { DayNavigation } from './DayNavigation'
+import { dateLabel, localDate } from './journalDates'
+import { useJournalDay, type JournalDay } from './useJournalHistory'
 import type { Action, Entry, Snapshot } from './model'
 import { color, duration } from './model'
 import './journal.css'
 
 interface Props {
   snapshot: Snapshot
+  selectedDate: string | null
+  selectDate: (date: string | null) => void
+  expanded: boolean
+  toggleStrip: () => void
   send: (action: Action) => Promise<boolean>
   busy: boolean
 }
 
 const hour = 3600
 const quarter = 15 * 60
-const dateFormat = new Intl.DateTimeFormat('ru-RU', {
-  weekday: 'long', day: 'numeric', month: 'long',
-})
-
-function dateLabel(timestamp: number) {
-  const date = dateFormat.format(timestamp * 1000)
-  return date.charAt(0).toUpperCase() + date.slice(1)
-}
 
 function localSeconds(timestamp: number) {
   const date = new Date(timestamp * 1000)
@@ -50,7 +49,9 @@ function gapLabel(seconds: number) {
 }
 
 const paths = {
-  clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+  lock: 'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3',
+  calendar: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15h6',
+  retry: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
   pause: 'M6 4h4v16H6z M14 4h4v16h-4z',
   edit: 'M15 5l4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z',
   close: 'M6 6l12 12M6 18L18 6',
@@ -61,7 +62,7 @@ function Icon({ name }: { name: keyof typeof paths }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths[name]} /></svg>
 }
 
-function rowsForDay({ day, entries, tasks }: Snapshot) {
+function rowsForDay({ day, entries }: JournalDay, tasks: Snapshot['tasks']) {
   const names = new Map(tasks.map(task => [task.id, task.name]))
   const now = Math.min(day.end, day.now)
   return entries
@@ -85,13 +86,16 @@ function rowsForDay({ day, entries, tasks }: Snapshot) {
 type Row = ReturnType<typeof rowsForDay>[number]
 type ClosedEntry = Entry & { end: number }
 
-function Timeline({ rows, day }: { rows: Row[], day: Snapshot['day'] }) {
+function Timeline({ rows, day, until }: { rows: Row[], day: Snapshot['day'], until: number }) {
   const first = rows[0]?.start ?? Math.min(day.end - 1, day.now)
   const from = Math.max(day.start, first - localSeconds(first) % hour)
-  const hours = Math.max(1, Math.ceil((day.now - from) / hour))
+  const hours = Math.max(1, Math.ceil((until - from) / hour))
   const to = Math.min(day.end, from + hours * hour)
   const percent = (seconds: number) => `${seconds * 100 / (to - from)}%`
   const step = Math.ceil(hours / 8)
+  const ticks = Array.from({ length: hours }, (_, i) => from + i * hour)
+    .filter((time, i) => i % step === 0 && (i === 0 || (to - time) / (to - from) >= 0.1))
+  ticks.push(to)
 
   return (
     <>
@@ -104,11 +108,11 @@ function Timeline({ rows, day }: { rows: Row[], day: Snapshot['day'] }) {
         ))}
       </div>
       <div id="axis" aria-hidden="true">
-        {Array.from({ length: hours + 1 }, (_, index) => {
-          const time = Math.min(from + index * hour, to)
-          const label = time === day.end ? '24:00' : clock(time).slice(0, 5)
-          return <span key={time}>{index % step === 0 || time === to ? label : ''}</span>
-        })}
+        {ticks.map(time => (
+          <span key={time} style={{ left: percent(time - from) }}>
+            {time === day.end ? '24:00' : clock(time).slice(0, 5)}
+          </span>
+        ))}
       </div>
     </>
   )
@@ -200,10 +204,47 @@ function Editor({ entry, name, day, nextStart, total, close, send, busy }: Edito
   )
 }
 
-export function Journal({ snapshot, send, busy }: Props) {
-  const { day, tasks, undoId } = snapshot
-  const rows = rowsForDay(snapshot)
-  const total = tasks.reduce((sum, task) => sum + task.seconds, 0)
+export function Journal({ snapshot, selectedDate, selectDate, expanded, toggleStrip, send, busy }: Props) {
+  const today = localDate(snapshot.day.now)
+  const date = selectedDate && selectedDate < today ? selectedDate : today
+  const past = date !== today
+  const todaySeconds = snapshot.tasks.reduce((sum, task) => sum + task.seconds, 0)
+  const zone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [snapshot.entries])
+  const revision = [zone, snapshot.day.start, snapshot.day.end, snapshot.recovery?.entryId].join('/')
+  const history = useJournalDay(past ? date : null, revision)
+  const data = past ? history.value : { day: snapshot.day, entries: snapshot.entries, seconds: todaySeconds }
+
+  useEffect(() => {
+    if (selectedDate && selectedDate >= today) selectDate(null)
+  }, [selectedDate, today, selectDate])
+
+  return (
+    <article id="journal" aria-label="Журнал дня">
+      <DayNavigation date={date} today={today} expanded={expanded} revision={revision}
+        clock={clock(snapshot.day.now)} todaySeconds={todaySeconds} onToggle={toggleStrip}
+        onSelect={next => selectDate(next === today ? null : next)} />
+      {data
+        ? <DayEntries key={date} data={data} snapshot={snapshot} past={past} date={date} send={send} busy={busy} />
+        : history.error
+          ? <div className="journal-message" role="alert">
+              Не удалось открыть журнал за {dateLabel(date)}
+              <button type="button" onClick={history.retry}><Icon name="retry" />Повторить</button>
+            </div>
+          : <div className="journal-message" role="status">Загрузка…</div>}
+    </article>
+  )
+}
+
+interface DayProps extends Pick<Props, 'snapshot' | 'send' | 'busy'> {
+  data: JournalDay
+  date: string
+  past: boolean
+}
+
+function DayEntries({ data, snapshot, past, date, send, busy }: DayProps) {
+  const { day, seconds: total } = data
+  const { undoId } = snapshot
+  const rows = rowsForDay(data, snapshot.tasks)
   const list = useRef<HTMLDivElement>(null)
   const lastId = rows.at(-1)?.entry.id
   const [editing, setEditing] = useState<ClosedEntry | null>(null)
@@ -211,65 +252,78 @@ export function Journal({ snapshot, send, busy }: Props) {
   const selected = rows[index]
 
   useLayoutEffect(() => {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight
-  }, [lastId])
+    if (list.current && !past) list.current.scrollTop = list.current.scrollHeight
+  }, [lastId, past])
 
   function select(entry: Entry) {
-    if (busy) return
+    if (busy || past) return
     if (entry.end === null) void send({ type: 'pause', entryId: entry.id })
     else setEditing({ ...entry, end: entry.end })
   }
 
   return (
-    <article id="journal" aria-label="Журнал дня">
-      <div className="between">
-        <div>
-          <h2 className="date">Сегодня</h2>
-          <p className="fine">{dateLabel(day.start)}</p>
+    <>
+      {rows.length === 0 ? (
+        <div className="journal-message" role="status">
+          <Icon name="calendar" />
+          <strong>За этот день записей нет</strong>
+          <span className="fine num">За {dateLabel(date)} · 00:00:00</span>
         </div>
-        <div id="clock" className="num"><Icon name="clock" />{clock(day.now)}</div>
-      </div>
-      <Timeline rows={rows} day={day} />
-      <div className="between" id="sub">
-        <h2>Интервалы</h2>
-        <span className="fine" id="count">Записей за день · {rows.length} · <span className="num">{duration(total)}</span></span>
-      </div>
-      <div id="entries" ref={list}>
-        {rows.map(({ entry, range, title, name, start, end }, i) => {
-          const active = entry.end === null
-          const gap = (rows[i + 1]?.start ?? day.now) - end
-          const readOnly = !active && entry.start < day.start
-          const description = readOnly ? title + ' · Начало в предыдущие сутки' : title
-          return (
-            <Fragment key={entry.id}>
-              <button type="button" className={active ? 'entry current' : 'entry'}
-                disabled={readOnly}
-                title={readOnly ? description : title + (active ? ' · Пауза' : ' · Изменить конец')}
-                aria-label={readOnly ? description : `${active ? 'Пауза' : 'Изменить'} · ${title}`}
-                aria-disabled={busy} onClick={() => select(entry)}>
+      ) : (
+        <>
+          <Timeline rows={rows} day={day} until={past ? rows[rows.length - 1].end : day.now} />
+          <div className="between" id="sub">
+            <h2>Интервалы <span className="fine">({rows.length})</span></h2>
+            <span className="fine" id="count">
+              {past ? 'За ' + dateLabel(date) : 'Сегодня'} <strong className="num">{duration(total)}</strong>
+            </span>
+          </div>
+          <div id="entries" ref={list}>
+            {rows.map(({ entry, range, title, name, start, end }, i) => {
+              const active = entry.end === null
+              const gap = (rows[i + 1]?.start ?? (past ? end : day.now)) - end
+              const fields = <>
                 <span className="num range">{range}</span>
                 <span className="dot" style={{ backgroundColor: color(entry.taskId) }} />
                 <span className="cut">{name}</span>
                 <span className="num">{duration(end - start)}</span>
-                {!readOnly && <Icon name={active ? 'pause' : 'edit'} />}
+              </>
+              return (
+                <Fragment key={entry.id}>
+                  {past || (!active && entry.start < day.start)
+                    ? <div className="entry readonly" title={past ? title : title + ' · Начало в предыдущие сутки'}>
+                        {fields}
+                      </div>
+                    : <button type="button" className={active ? 'entry current' : 'entry'}
+                        title={title + (active ? ' · Пауза' : ' · Изменить конец')}
+                        aria-label={`${active ? 'Пауза' : 'Изменить'} · ${title}`}
+                        aria-disabled={busy} onClick={() => select(entry)}>
+                        {fields}
+                        <Icon name={active ? 'pause' : 'edit'} />
+                      </button>}
+                  {gap > 0 && <div className="break">Перерыв · {gapLabel(gap)}</div>}
+                </Fragment>
+              )
+            })}
+          </div>
+        </>
+      )}
+      {past
+        ? <div id="bottom" className="history-hint"><Icon name="lock" />Прошлые дни доступны только для просмотра</div>
+        : rows.length > 0 && (
+          <div className="between" id="bottom">
+            <span id="hint">{undoId !== null ? 'Изменён конец интервала' : 'Выберите завершённый интервал, чтобы поправить его конец'}</span>
+            {undoId !== null && (
+              <button id="undo" type="button" disabled={busy} onClick={() => void send({ type: 'undo', editId: undoId })}>
+                <Icon name="undo" />Отменить правку
               </button>
-              {gap > 0 && <div className="break">Перерыв · {gapLabel(gap)}</div>}
-            </Fragment>
-          )
-        })}
-      </div>
-      <div className="between" id="bottom">
-        <span id="hint">{undoId !== null ? 'Изменён конец интервала' : 'Выберите завершённый интервал, чтобы поправить его конец'}</span>
-        {undoId !== null && (
-          <button id="undo" type="button" disabled={busy} onClick={() => void send({ type: 'undo', editId: undoId })}>
-            <Icon name="undo" />Отменить правку
-          </button>
+            )}
+          </div>
         )}
-      </div>
-      {editing && selected && (
+      {editing && selected && !past && (
         <Editor entry={editing} name={selected.name} day={day} total={total}
           nextStart={rows[index + 1]?.start} send={send} busy={busy} close={() => setEditing(null)} />
       )}
-    </article>
+    </>
   )
 }

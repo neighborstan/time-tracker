@@ -8,6 +8,13 @@ pub struct Day {
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct JournalDay {
+    pub day: Day,
+    pub entries: Vec<Entry>,
+    pub seconds: i64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Task {
     pub id: i64,
     pub name: String,

@@ -439,3 +439,4 @@ fn forty_tasks_and_journal_use_a_single_aggregate() {
 }
 
 mod interruptions;
+mod journal;

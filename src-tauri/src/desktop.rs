@@ -1,6 +1,6 @@
 use crate::{
     clock,
-    model::{Action, Day, Snapshot},
+    model::{Action, Day, JournalDay, Snapshot},
     store::Store,
 };
 use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
@@ -146,6 +146,17 @@ struct Shared {
 }
 
 impl Shared {
+    fn read_history<T>(&self, read: impl FnOnce(&Store) -> Result<T, String>) -> Result<T, String> {
+        let session = self
+            .session
+            .lock()
+            .map_err(|_| "Не удалось получить доступ к истории.")?;
+        if session.closing {
+            return Err("Приложение завершает работу.".into());
+        }
+        read(&session.store)
+    }
+
     fn access<T>(
         &self,
         app: &AppHandle,
@@ -225,6 +236,18 @@ fn execute(
     state.access(&app, Signal::Check, day.now, |s| {
         s.execute(&command_id, action, day, Instant::now())
     })
+}
+
+#[tauri::command]
+fn journal_day(state: State<'_, Shared>, date: &str) -> Result<JournalDay, String> {
+    let day = clock::past_days(date, 1, chrono::Local::now())?[0];
+    state.read_history(|store| store.journal_day(day))
+}
+
+#[tauri::command]
+fn journal_totals(state: State<'_, Shared>, from: &str, days: u8) -> Result<Vec<i64>, String> {
+    let period = clock::past_days(from, days, chrono::Local::now())?;
+    state.read_history(|store| store.journal_totals(&period))
 }
 
 #[tauri::command]
@@ -336,7 +359,13 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![snapshot, execute, resize_view])
+        .invoke_handler(tauri::generate_handler![
+            snapshot,
+            execute,
+            journal_day,
+            journal_totals,
+            resize_view
+        ])
         .on_window_event(|window, event| {
             if let WindowEvent::Resized(size) = event {
                 if size.width > 0 && size.height > 0 {

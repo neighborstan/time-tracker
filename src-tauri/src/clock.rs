@@ -29,6 +29,36 @@ pub fn today() -> Result<Day, String> {
     day_at(Local::now())
 }
 
+pub fn past_days<T: TimeZone>(from: &str, count: u8, now: DateTime<T>) -> Result<Vec<Day>, String> {
+    let invalid = "Укажите от 1 до 31 прошедшего дня в формате ГГГГ-ММ-ДД.";
+    let mut date = from.parse::<NaiveDate>().map_err(|_| invalid)?;
+    if !(1..=31).contains(&count)
+        || from.len() != 10
+        || from.starts_with("0000")
+        || date.to_string() != from
+    {
+        return Err(invalid.into());
+    }
+    let today = now.date_naive();
+    let zone = now.timezone();
+    let mut start = boundary(&zone, date).ok_or(invalid)?;
+    let mut days = Vec::with_capacity(count.into());
+    for _ in 0..count {
+        if date >= today {
+            return Err(invalid.into());
+        }
+        date = date.succ_opt().ok_or(invalid)?;
+        let end = boundary(&zone, date).ok_or(invalid)?;
+        days.push(Day {
+            start,
+            end,
+            now: end,
+        });
+        start = end;
+    }
+    Ok(days)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
