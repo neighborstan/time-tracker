@@ -10,6 +10,10 @@ fn at(now: i64) -> Day {
     }
 }
 
+fn confirmed(session: &Session) -> Option<i64> {
+    session.store.as_ref().unwrap().confirmed().unwrap()
+}
+
 fn running() -> (TempDir, Session, Instant) {
     let dir = tempdir().unwrap();
     let mut session = Session::open(dir.path()).unwrap();
@@ -47,22 +51,22 @@ fn checkpoint_schedule_respects_activity_and_does_not_depend_on_the_window() {
         )
         .unwrap();
     assert_eq!(session.save_due(after(29), 129, None), WorkerEvent::None);
-    assert_eq!(session.store.confirmed().unwrap(), Some(100));
+    assert_eq!(confirmed(&session), Some(100));
     assert_eq!(session.save_due(after(30), 130, None), WorkerEvent::None);
-    assert_eq!(session.store.confirmed().unwrap(), Some(130));
+    assert_eq!(confirmed(&session), Some(130));
     session
         .execute("switch", Action::Start { task_id: 2 }, at(155), after(55))
         .unwrap();
     assert_eq!(session.save_due(after(60), 160, None), WorkerEvent::None);
-    assert_eq!(session.store.confirmed().unwrap(), Some(155));
+    assert_eq!(confirmed(&session), Some(155));
     assert_eq!(session.save_due(after(85), 185, None), WorkerEvent::None);
-    assert_eq!(session.store.confirmed().unwrap(), Some(185));
+    assert_eq!(confirmed(&session), Some(185));
     session
         .execute("pause", Action::Pause { entry_id: 2 }, at(191), after(91))
         .unwrap();
     assert!(session.checkpoint.is_none());
     assert_eq!(session.save_due(after(3600), 3700, None), WorkerEvent::None);
-    assert_eq!(session.store.confirmed().unwrap(), None);
+    assert_eq!(confirmed(&session), None);
 }
 
 #[test]
@@ -74,12 +78,12 @@ fn suspended_interval_is_frozen_until_resume_and_duplicate_wake_is_harmless() {
         session.save_due(tick + CHECKPOINT, 500, None),
         WorkerEvent::None
     );
-    assert_eq!(session.store.confirmed().unwrap(), Some(400));
+    assert_eq!(confirmed(&session), Some(400));
     assert!(session
         .observe(Signal::Resume, 2200, Some(18_000_000_000))
         .unwrap());
     assert!(session.checkpoint.is_none());
-    let state = session.store.snapshot(at(2206)).unwrap();
+    let state = session.snapshot(at(2206)).unwrap();
     let recovery = state.recovery.unwrap();
     assert_eq!((recovery.confirmed, recovery.returned), (400, 2200));
     assert_eq!(state.tasks[0].seconds, 300);
@@ -100,7 +104,7 @@ fn suspended_interval_is_frozen_until_resume_and_duplicate_wake_is_harmless() {
     assert!(!session
         .observe(Signal::Resume, 2230, Some(18_000_000_000))
         .unwrap());
-    let state = session.store.snapshot(at(2230)).unwrap();
+    let state = session.snapshot(at(2230)).unwrap();
     assert!(state.recovery.is_none());
     assert_eq!(state.tasks[0].seconds, 2110);
     assert!(session.checkpoint.is_some());
@@ -126,7 +130,7 @@ fn time_change_and_late_tick_cannot_trigger_recovery_but_sleep_bias_can() {
     session.finish(4010).unwrap();
     drop(session);
     let reopened = Session::open(dir.path()).unwrap();
-    let state = reopened.store.snapshot(at(4500)).unwrap();
+    let state = reopened.snapshot(at(4500)).unwrap();
     let recovery = state.recovery.unwrap();
     assert_eq!((recovery.confirmed, recovery.returned), (2200, 4000));
     assert_eq!(state.tasks[0].seconds, 2100);
@@ -160,7 +164,7 @@ fn invalid_return_time_can_be_retried_after_correcting_the_clock() {
     assert!(session.observe(Signal::Resume, 250, Some(0)).is_err());
     assert!(session.observe(Signal::Check, 300, Some(0)).is_err());
     assert!(session.observe(Signal::Check, 900, Some(0)).unwrap());
-    let recovery = session.store.snapshot(at(950)).unwrap().recovery.unwrap();
+    let recovery = session.snapshot(at(950)).unwrap().recovery.unwrap();
     assert_eq!((recovery.confirmed, recovery.returned), (400, 900));
 }
 
@@ -179,7 +183,7 @@ fn failed_resume_keeps_the_first_return_boundary_for_retries() {
     assert!(session.observe(Signal::Check, 2300, Some(0)).is_err());
     fault.execute_batch("DROP TRIGGER fail_return").unwrap();
     assert!(session.observe(Signal::Check, 2500, Some(0)).unwrap());
-    let recovery = session.store.snapshot(at(2500)).unwrap().recovery.unwrap();
+    let recovery = session.snapshot(at(2500)).unwrap().recovery.unwrap();
     assert_eq!((recovery.confirmed, recovery.returned), (400, 2200));
 }
 
@@ -209,7 +213,7 @@ fn closing_races_resume_and_a_due_checkpoint_without_extending_the_entry() {
                     Signal::Check
                 };
                 let result = session.observe(signal, 2200, Some(18_000_000_000));
-                if session.closing {
+                if session.store.is_none() {
                     assert!(result.is_err());
                     return;
                 }
@@ -227,7 +231,7 @@ fn closing_races_resume_and_a_due_checkpoint_without_extending_the_entry() {
     });
     drop(shared);
     let reopened = Session::open(dir.path()).unwrap();
-    let state = reopened.store.snapshot(at(2400)).unwrap();
+    let state = reopened.snapshot(at(2400)).unwrap();
     let recovery = state.recovery.unwrap();
     assert_eq!((recovery.confirmed, recovery.returned), (400, 2200));
     assert_eq!(state.tasks[0].seconds, 300);
@@ -244,28 +248,58 @@ fn only_one_session_per_directory() {
 }
 
 #[test]
-fn close_confirms_stop_before_reopening() {
-    let dir = tempfile::tempdir().unwrap();
-    let mut session = Session::open(dir.path()).unwrap();
-    session
-        .store
-        .execute(
-            "test-add",
-            Action::Add {
-                color: 280,
-                name: "Review".into(),
-                start: true,
-            },
-            at(100),
-        )
-        .unwrap();
+fn finish_releases_sqlite_before_exit_but_keeps_the_profile_locked() {
+    for paused in [false, true] {
+        let (dir, mut session, tick) = running();
+        if paused {
+            session
+                .execute("pause", Action::Pause { entry_id: 1 }, at(102), tick)
+                .unwrap();
+        }
+        session.finish(103).unwrap();
+        session.finish(115).unwrap();
+        assert!(session.snapshot(at(115)).is_err());
+        assert!(Session::open(dir.path()).is_err());
+
+        // With no other readers, SQLite can checkpoint the WAL on its last close.
+        let copy = dir.path().join("checkpoint.sqlite");
+        fs::copy(dir.path().join("history.sqlite"), &copy).unwrap();
+        let snapshot = Store::open(&copy).unwrap().snapshot(at(115)).unwrap();
+        assert_eq!(snapshot.tasks.len(), 1);
+        assert_eq!(snapshot.tasks[0].seconds, if paused { 2 } else { 3 });
+        assert_eq!(snapshot.entries.len(), 1);
+        assert_eq!(
+            snapshot.entries[0].end,
+            Some(if paused { 102 } else { 103 })
+        );
+
+        drop(session);
+        let reopened = Session::open(dir.path()).unwrap();
+        assert_eq!(reopened.snapshot(at(115)).unwrap(), snapshot);
+    }
+}
+
+#[test]
+fn finishing_with_another_reader_keeps_the_committed_stop() {
+    let (dir, mut session, _) = running();
+    let reader = rusqlite::Connection::open(dir.path().join("history.sqlite")).unwrap();
+    reader.execute_batch("BEGIN").unwrap();
+    let end = || {
+        reader
+            .query_row("SELECT ended FROM intervals", [], |row| {
+                row.get::<_, Option<i64>>(0)
+            })
+            .unwrap()
+    };
+    assert_eq!(end(), None);
     session.finish(103).unwrap();
-    session.finish(115).unwrap();
+    assert_eq!(end(), None);
+    reader.execute_batch("COMMIT").unwrap();
+    assert_eq!(end(), Some(103));
+    drop(reader);
     drop(session);
     let reopened = Session::open(dir.path()).unwrap();
-    let state = reopened.store.snapshot(at(115)).unwrap();
-    assert_eq!(state.tasks[0].seconds, 3);
-    assert_eq!(state.entries[0].end, Some(103));
+    assert_eq!(reopened.snapshot(at(115)).unwrap().tasks[0].seconds, 3);
 }
 
 #[test]
@@ -279,19 +313,19 @@ fn retrying_close_after_a_checkpoint_uses_the_new_exit_time() {
         )
         .unwrap();
     assert!(session.finish(105).is_err());
-    assert!(!session.closing);
+    assert!(session.store.is_some());
     fault.execute_batch("DROP TRIGGER fail_exit").unwrap();
     assert_eq!(
         session.save_due(tick + CHECKPOINT, 130, None),
         WorkerEvent::None
     );
-    assert_eq!(session.store.confirmed().unwrap(), Some(130));
+    assert_eq!(confirmed(&session), Some(130));
     session.finish(145).unwrap();
-    assert!(session.closing);
+    assert!(session.store.is_none());
     assert!(session.checkpoint.is_none());
     drop(session);
     let reopened = Session::open(dir.path()).unwrap();
-    let state = reopened.store.snapshot(at(240)).unwrap();
+    let state = reopened.snapshot(at(240)).unwrap();
     assert!(state.recovery.is_none());
     assert_eq!(state.entries[0].end, Some(145));
     assert_eq!(state.tasks[0].seconds, 45);
@@ -311,11 +345,8 @@ fn checkpoint_failure_reports_the_active_entry_until_the_next_success() {
         session.save_due(tick + CHECKPOINT, 130, Some(0)),
         WorkerEvent::CheckpointError(Some(1))
     );
-    assert_eq!(session.store.confirmed().unwrap(), Some(100));
-    assert_eq!(
-        session.store.snapshot(at(135)).unwrap().tasks[0].seconds,
-        35
-    );
+    assert_eq!(confirmed(&session), Some(100));
+    assert_eq!(session.snapshot(at(135)).unwrap().tasks[0].seconds, 35);
     assert_eq!(
         session.save_due(tick + CHECKPOINT * 2, 160, Some(0)),
         WorkerEvent::None
@@ -325,7 +356,7 @@ fn checkpoint_failure_reports_the_active_entry_until_the_next_success() {
         session.save_due(tick + CHECKPOINT * 3, 190, Some(0)),
         WorkerEvent::CheckpointError(None)
     );
-    assert_eq!(session.store.confirmed().unwrap(), Some(190));
+    assert_eq!(confirmed(&session), Some(190));
     assert_eq!(
         session.save_due(tick + CHECKPOINT * 4, 220, Some(0)),
         WorkerEvent::None

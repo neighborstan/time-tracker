@@ -157,15 +157,44 @@ test('editing and undoing a recorded end recalculate both views and the daily te
   }
 })
 
-test('intervals outside the day or after the snapshot do not appear in the report', () => {
+test('the report skips intervals outside the day and timers that have not started', () => {
   const entries = [
     { id: 1, taskId: 1, start: at(-1), end: at(0) },
-    { id: 2, taskId: 1, start: at(10), end: at(11) },
+    { id: 2, taskId: 1, start: at(10), end: null },
     { id: 3, taskId: 1, start: at(24), end: at(25) },
   ]
   const rows = rowsForDay({ day: { ...day, now: at(9) }, entries, seconds: 0 }, [task])
-  assert.deepEqual(groupTasks(rows), [])
-  assert.deepEqual(rowsForDay({ day, entries, seconds: 3600 }, [task]).map(row => row.entry.id), [2])
+  assert.deepEqual(rows, [])
+  const [started] = rowsForDay({ day: { ...day, now: at(10) }, entries, seconds: 0 }, [task])
+  assert.equal(started.to, 'сейчас')
+  assert.equal(started.end, started.start)
+})
+
+test('moving the clock back after a pause never shortens a saved interval', () => {
+  const entries = [{ id: 1, taskId: 1, start: at(9), end: at(9, 10) }]
+  for (const now of [at(8, 55), at(9), at(9, 5), at(9, 10), at(10)]) {
+    const data = { day: { ...day, now }, entries, seconds: 600 }
+    const rows = rowsForDay(data, [task])
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].range, '09:00 – 09:10')
+    const groups = groupTasks(rows)
+    assert.equal(groups[0].active, false)
+    assert.equal(groups[0].seconds, data.seconds)
+    assert.equal(jiraDuration(groups[0].seconds), '10m')
+    assert.equal(dailyText(date, groups, true), '10 декабря · 00:10:00\n• WEB-142  Поиск заказов — 00:10:00')
+  }
+})
+
+test('a clock rollback still splits a closed interval at local midnight', () => {
+  const entries = [{ id: 1, taskId: 1, start: at(23, 58), end: at(24, 3) }]
+  const before = { ...day, now: at(23, 59) }
+  const after = { start: at(24), end: at(48), now: at(24, 1) }
+  const rows = rowsForDay({ day: before, entries, seconds: 120 }, [task])
+  const next = rowsForDay({ day: after, entries, seconds: 180 }, [task])
+  assert.equal(rows[0].to, '24:00:00')
+  assert.equal(next[0].from, '00:00:00')
+  assert.equal(groupTasks(rows)[0].seconds, 120)
+  assert.equal(groupTasks(next)[0].seconds, 180)
 })
 
 test('a later tick changes the panel and new report but leaves the open daily snapshot intact', () => {

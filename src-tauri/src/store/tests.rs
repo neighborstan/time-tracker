@@ -43,6 +43,33 @@ fn zone_change_regroups_the_same_absolute_interval() {
 }
 
 #[test]
+fn moving_the_clock_back_keeps_closed_time_and_prevents_overlaps() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("clock.sqlite");
+    let mut store = Store::open(&path).unwrap();
+    store.execute("start", add("А", true), at(0)).unwrap();
+    let paused = store
+        .execute("pause", Action::Pause { entry_id: 1 }, at(600))
+        .unwrap();
+    drop(store);
+
+    let mut store = Store::open(&path).unwrap();
+    for offset in [-300, 0, 300, 600] {
+        let snapshot = store.snapshot(at(offset)).unwrap();
+        check(&snapshot, &[600]);
+        assert_eq!(snapshot.entries, paused.entries);
+    }
+    assert!(store.execute("edit", edit(600, 60), at(300)).is_err());
+    let start = || Action::Start { task_id: 1 };
+    assert!(store.execute("restart", start(), at(599)).is_err());
+    let resumed = store.execute("restart", start(), at(600)).unwrap();
+    check(&resumed, &[600]);
+    assert_eq!(resumed.entries.len(), 2);
+    assert_eq!(resumed.entries[1].start, NINE + 600);
+    assert!(resumed.entries[1].end.is_none());
+}
+
+#[test]
 fn offline_workday_spans_midnight_and_survives_an_edit_and_restart() {
     let dir = tempdir().unwrap();
     let path = dir.path().join("workday.sqlite");

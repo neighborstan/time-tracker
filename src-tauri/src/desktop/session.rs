@@ -14,6 +14,7 @@ use std::{
 use tauri::{AppHandle, Emitter};
 
 const CHECKPOINT: Duration = Duration::from_secs(30);
+const CLOSING: &str = "Приложение завершает работу.";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Checkpoint {
@@ -30,10 +31,9 @@ enum WorkerEvent {
 }
 
 pub(super) struct Session {
-    store: Store,
+    store: Option<Store>,
     power: power::Power,
     checkpoint: Option<Checkpoint>,
-    closing: bool,
     _lock: File,
 }
 
@@ -55,16 +55,15 @@ impl Session {
             return Err("Не удалось восстановить прерванную запись.".into());
         }
         Ok(Self {
-            store,
+            store: Some(store),
             power: power::Power::default(),
             checkpoint: None,
-            closing: false,
             _lock: lock,
         })
     }
 
     pub(super) fn snapshot(&self, day: Day) -> Result<Snapshot, String> {
-        self.store.snapshot(day)
+        self.store.as_ref().ok_or(CLOSING)?.snapshot(day)
     }
 
     pub(super) fn execute(
@@ -77,7 +76,8 @@ impl Session {
         if self.power.asleep() {
             return Err("Дождитесь выхода компьютера из спящего режима.".into());
         }
-        let snapshot = self.store.execute(command_id, action, day)?;
+        let store = self.store.as_mut().ok_or(CLOSING)?;
+        let snapshot = store.execute(command_id, action, day)?;
         let active = snapshot
             .entries
             .iter()
@@ -95,10 +95,8 @@ impl Session {
     }
 
     fn observe(&mut self, signal: Signal, now: i64, ticks: Option<u64>) -> Result<bool, String> {
-        if self.closing {
-            return Err("Приложение завершает работу.".into());
-        }
-        let resumed = self.power.update(&mut self.store, signal, now, ticks)?;
+        let store = self.store.as_mut().ok_or(CLOSING)?;
+        let resumed = self.power.update(store, signal, now, ticks)?;
         Ok(resumed && self.checkpoint.take().is_some())
     }
 
@@ -114,7 +112,10 @@ impl Session {
         if self.power.asleep() {
             return WorkerEvent::None;
         }
-        let failed = self.store.checkpoint(pending.entry_id, now).is_err();
+        let Some(store) = &mut self.store else {
+            return WorkerEvent::None;
+        };
+        let failed = store.checkpoint(pending.entry_id, now).is_err();
         if failed == pending.failed {
             return WorkerEvent::None;
         }
@@ -123,9 +124,10 @@ impl Session {
     }
 
     pub(super) fn finish(&mut self, now: i64) -> Result<(), String> {
-        if !self.closing {
-            self.store.shutdown(now)?;
-            self.closing = true;
+        if let Some(store) = &mut self.store {
+            store.shutdown(now)?;
+            // Close SQLite before Tauri exits. The profile lock stays with the session.
+            self.store = None;
             self.checkpoint = None;
         }
         Ok(())
@@ -141,10 +143,7 @@ impl Shared {
             .session
             .lock()
             .map_err(|_| "Не удалось получить доступ к истории.")?;
-        if session.closing {
-            return Err("Приложение завершает работу.".into());
-        }
-        read(&session.store)
+        read(session.store.as_ref().ok_or(CLOSING)?)
     }
 
     pub(super) fn access<T>(
@@ -163,7 +162,7 @@ impl Shared {
         let notify =
             matches!(transition, Ok(true)) || (transition.is_err() && signal != Signal::Check);
         let result = transition.and_then(|_| op(&mut session));
-        if session.closing || previous != session.checkpoint {
+        if session.store.is_none() || previous != session.checkpoint {
             self.changed.notify_one();
         }
         drop(session);
@@ -177,7 +176,7 @@ impl Shared {
     // the same lock as execute and shutdown, including after a spurious wake.
     pub(super) fn worker(&self, app: &AppHandle) {
         while let Ok(mut session) = self.session.lock() {
-            if session.closing {
+            if session.store.is_none() {
                 break;
             }
             let Some(Checkpoint { due, .. }) = session.checkpoint else {

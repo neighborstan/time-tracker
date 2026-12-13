@@ -197,9 +197,9 @@ export function Panel({ snapshot, mode, onMode, send, busy }: Props) {
           {!compact && (management ? 'Управление' : (
             <div className="section-title">
               Задачи
-              <button type="button" id="manage" aria-label="Править задачи" aria-disabled={blocked}
-                onClick={() => void openPanel('manage')}>
-                <TaskIcon name="edit" />Править
+              <button type="button" className="icon" id="manage" title="Править задачи"
+                aria-label="Править задачи" aria-disabled={blocked} onClick={() => void openPanel('manage')}>
+                <TaskIcon name="edit" />
               </button>
             </div>
           ))}

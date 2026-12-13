@@ -102,6 +102,12 @@ function Timeline({ rows, day, until, highlight }: TimelineProps) {
   )
 }
 
+function editRestriction(entry: Entry, day: Snapshot['day']) {
+  if (entry.end === null) return
+  if (entry.start < day.start) return 'Начало в предыдущие сутки'
+  if (entry.end > day.now) return 'Конец записи позже текущего времени. Проверьте часы.'
+}
+
 function endError(end: number | null, start: number, day: Snapshot['day'], nextStart?: number) {
   if (end === null || end < day.start || end >= day.end) return 'Укажите существующее время сегодняшнего дня.'
   if (end <= start) return 'Укажите время позже начала интервала.'
@@ -126,7 +132,7 @@ function Editor({ entry, name, day, nextStart, total, close, send, busy }: Edito
   const [failed, setFailed] = useState(false)
   const shorter = entry.end - quarter
   const diff = (end ?? entry.end) - entry.end
-  const error = endError(end, entry.start, day, nextStart)
+  const error = editRestriction(entry, day) ?? endError(end, entry.start, day, nextStart)
   const canSave = !busy && !error && diff !== 0
 
   useLayoutEffect(() => {
@@ -247,9 +253,10 @@ function DayEntries({ data, snapshot, past, date, byTask, setByTask, send, busy 
     )
   }
 
+  const lastEnd = rows[rows.length - 1].end
   return (
     <>
-      <Timeline rows={rows} day={day} until={past ? rows[rows.length - 1].end : day.now}
+      <Timeline rows={rows} day={day} until={past ? lastEnd : Math.max(day.now, lastEnd)}
         highlight={byTask ? expandedId : null} />
       <div className="between" id="sub">
         <div className="journal-views" role="group" aria-label="Вид журнала">
@@ -307,6 +314,7 @@ function Intervals({ rows, day, total, past, undoId, send, busy }: IntervalsProp
       <div id="entries" ref={list}>
         {rows.map(({ entry, range, title, from, to, name, color: tone, archived, start, end }, i) => {
           const active = entry.end === null
+          const restriction = editRestriction(entry, day)
           const gap = (rows[i + 1]?.start ?? (past ? end : day.now)) - end
           const fields = <>
             <span className="num range" title={`${from} – ${to}`}>{range}</span>
@@ -319,8 +327,8 @@ function Intervals({ rows, day, total, past, undoId, send, busy }: IntervalsProp
           </>
           return (
             <Fragment key={entry.id}>
-              {past || (!active && entry.start < day.start)
-                ? <div className="entry readonly" title={past ? undefined : 'Начало в предыдущие сутки'}>
+              {past || restriction
+                ? <div className="entry readonly" title={past ? undefined : restriction}>
                     {fields}
                   </div>
                 : <button type="button" className={active ? 'entry current' : 'entry'}

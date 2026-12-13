@@ -31,17 +31,18 @@ export function clock(timestamp: number) {
 
 export function rowsForDay({ day, entries }: JournalDay, tasks: Snapshot['tasks']): JournalRow[] {
   const byId = new Map(tasks.map(task => [task.id, task]))
-  const now = Math.min(day.end, day.now)
+  // A clock rollback can put a saved interval ahead of now. Only an open timer follows the clock.
   return entries
-    .filter(entry => entry.start < day.end && entry.start <= now &&
-      (entry.end === null || entry.end > day.start))
+    .filter(entry => entry.start < day.end && (entry.end === null
+      ? entry.start <= day.now
+      : entry.end > day.start && entry.end > entry.start))
     .sort((a, b) => a.start - b.start)
     .flatMap(entry => {
       const task = byId.get(entry.taskId)
       if (!task) return []
       const { name, color, archived } = task
       const start = Math.max(day.start, entry.start)
-      const end = Math.min(entry.end ?? now, now)
+      const end = Math.min(entry.end ?? day.now, day.end)
       const from = clock(start)
       const to = entry.end === null ? 'сейчас' : end === day.end ? '24:00:00' : clock(end)
       return {

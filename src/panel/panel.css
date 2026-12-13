@@ -37,22 +37,11 @@
 #panel .line .actions { gap: 4px }
 #panel .section { min-height: 55px; padding: 0 5px 0 6px; font-size: 13px; font-weight: 500 }
 #panel .section-title { display: flex; align-items: center; gap: 6px; flex: none }
-#panel .section #manage {
-  background: var(--panel-active);
-  color: #e4e9ef;
-  padding: 0 9px;
-  gap: 5px;
-  height: 30px;
-  font-size: 12px;
-  border-radius: 8px;
-}
-#panel .section #manage svg { width: 14px; height: 14px }
-#panel .section #manage:hover { background: #404750 }
+#panel .section #manage:not(:hover) { background: var(--panel-active); color: #e4e9ef }
 #panel #status {
   gap: 6px;
   font-size: 12px;
   font-weight: 400;
-  max-width: 62%;
   min-width: 0;
   height: 34px;
   color: var(--faint);
