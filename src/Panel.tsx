@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import type { Snapshot, Mode, Action } from './model'
 import { duration, color } from './model'
 import './panel.css'
@@ -58,7 +58,7 @@ const TaskRow = memo(function TaskRow({ id, name, seconds, entryId, send, busy }
       aria-describedby={`duration-${id}`}
       onClick={toggle}
     >
-      <span className="mark" style={{ '--tint': color(id, 'panel') } as CSSProperties}>{initials(name)}</span>
+      <span className="mark" style={{ color: color(id, 'panel') }}>{initials(name)}</span>
       <span className="label cut">{name}</span>
       <span className="num" id={`duration-${id}`}>{duration(seconds)}</span>
       <span className="action"><Icon name={active ? 'pause' : 'play'} /></span>

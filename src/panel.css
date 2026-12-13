@@ -85,7 +85,6 @@
   letter-spacing: .35px;
   font-size: 10.5px;
   font-weight: 750;
-  color: var(--tint);
   background: var(--panel-active);
   border-radius: 8px;
 }
