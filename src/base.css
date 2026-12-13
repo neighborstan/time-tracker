@@ -23,6 +23,9 @@
 }
 
 body { margin: 0; overflow: hidden }
+body:not(:has(#panel)) { background: var(--ink) }
+#panel, #journal { opacity: var(--window-opacity, 1) }
+#journal:has([role="alert"]), .workspace:has(dialog[open]) > :is(#panel, #journal) { opacity: 1 }
 .workspace { display: flex; width: 100vw; height: 100dvh; overflow: hidden }
 button, input { font: inherit; color: inherit }
 button {

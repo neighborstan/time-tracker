@@ -6,6 +6,7 @@ import { TaskConfirmation, TaskDecision } from '../tasks/TaskConfirmation'
 import { TaskForm } from '../tasks/TaskForm'
 import { TaskIcon } from '../shared/TaskIcon'
 import './panel.css'
+import { WindowControls } from './WindowControls'
 
 type Props = {
   snapshot: Snapshot
@@ -182,6 +183,7 @@ export function Panel({ snapshot, mode, onMode, send, busy }: Props) {
         <header className="line">
           <div id="brand"><TaskIcon name="brand" />Time Tracker</div>
           <div className="actions">
+            <WindowControls compact={compact} blocked={blocked} expand={toggleCompact} />
             <button type="button" className="icon" id="mini" aria-label={miniTitle} title={miniTitle}
               aria-disabled={blocked} onClick={toggleCompact}>
               <TaskIcon name={compact ? 'restore' : 'mini'} />

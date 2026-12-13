@@ -11,10 +11,12 @@ use std::{
 };
 use tauri::{AppHandle, Manager, State, WebviewWindow, WindowEvent};
 
+mod appearance;
 mod power;
 mod session;
 mod window;
 
+use appearance::Appearance;
 use power::Signal;
 use session::Session;
 
@@ -65,6 +67,32 @@ fn resize_view(window: WebviewWindow, mode: &str) -> Result<(), String> {
     window::set_mode(&window, mode)
 }
 
+#[tauri::command]
+fn window_preferences(
+    window: WebviewWindow,
+    state: State<'_, Appearance>,
+) -> Result<appearance::Preferences, &'static str> {
+    state.current(window::is_pinned(&window))
+}
+
+#[tauri::command]
+fn set_window_pinned(
+    window: WebviewWindow,
+    state: State<'_, Appearance>,
+    pinned: bool,
+) -> Result<bool, &'static str> {
+    state.set_pinned(pinned, |value| window::pin(&window, value))
+}
+
+#[tauri::command]
+fn set_window_opacity(
+    state: State<'_, Appearance>,
+    opacity: u8,
+    revision: u32,
+) -> Result<bool, &'static str> {
+    state.set_opacity(opacity, revision)
+}
+
 fn profile_dir(app: &tauri::App) -> Result<PathBuf, String> {
     if let Some(value) = env::var_os("TIME_TRACKER_DATA_DIR") {
         let path = PathBuf::from(value);
@@ -87,6 +115,9 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
         deferred_width: AtomicU32::new(0),
     });
     let window = window::create(app, &root)?;
+    app.manage(Appearance::load(root, cfg!(windows), |pinned| {
+        window::pin(&window, pinned)
+    }));
     #[cfg(windows)]
     power::install(&window)?;
     let handle = app.handle().clone();
@@ -120,7 +151,10 @@ pub fn run() {
             task_removal_preview,
             journal_day,
             journal_totals,
-            resize_view
+            resize_view,
+            window_preferences,
+            set_window_pinned,
+            set_window_opacity
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::Resized(size) = event {

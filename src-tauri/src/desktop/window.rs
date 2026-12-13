@@ -9,7 +9,10 @@ const PANEL_WIDTH: u32 = 364;
 const HEIGHT: f64 = 566.;
 
 pub(super) fn create(app: &tauri::App, root: &Path) -> Result<WebviewWindow, String> {
-    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()));
+    #[cfg(windows)]
+    let builder = builder.transparent(true).no_redirection_bitmap(true);
+    let window = builder
         .title("Time Tracker")
         .data_directory(root.join("webview"))
         .inner_size(f64::from(PANEL_WIDTH), HEIGHT)
@@ -21,6 +24,35 @@ pub(super) fn create(app: &tauri::App, root: &Path) -> Result<WebviewWindow, Str
         .map_err(|_| "Не удалось создать окно. Проверьте установку WebView2.")?;
     resize(&window, f64::from(PANEL_WIDTH)).map_err(|_| "Не удалось разместить окно.")?;
     Ok(window)
+}
+
+#[cfg(windows)]
+pub(super) fn is_pinned(window: &WebviewWindow) -> Option<bool> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowInfo, WINDOWINFO, WS_EX_TOPMOST};
+
+    // Tao caches the requested flag. Check the actual style after Windows handles it.
+    let hwnd = window.hwnd().ok()?.0;
+    let mut info = WINDOWINFO {
+        cbSize: size_of::<WINDOWINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: the window supplies its handle and info is an initialized output buffer.
+    (unsafe { GetWindowInfo(hwnd, &mut info) } != 0).then_some(info.dwExStyle & WS_EX_TOPMOST != 0)
+}
+
+#[cfg(not(windows))]
+pub(super) fn is_pinned(_: &WebviewWindow) -> Option<bool> {
+    None
+}
+
+pub(super) fn pin(window: &WebviewWindow, pinned: bool) -> Option<bool> {
+    window.set_always_on_top(pinned).ok()?;
+    let actual = is_pinned(window)?;
+    if actual != pinned {
+        // Restore the cached flag so a retry can request the same change.
+        let _ = window.set_always_on_top(actual);
+    }
+    Some(actual)
 }
 
 pub(super) fn set_mode(window: &WebviewWindow, mode: &str) -> Result<(), String> {

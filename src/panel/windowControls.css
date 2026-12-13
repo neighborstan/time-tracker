@@ -1,0 +1,78 @@
+#panel .window-controls {
+  display: flex;
+  align-items: center;
+  background: var(--panel-active);
+  border-radius: 8px;
+  margin-right: 5px;
+}
+#panel #pin { border-radius: 8px 0 0 8px }
+#panel #pin[aria-pressed=false] svg { transform: rotate(40deg) }
+#panel #pin[aria-pressed=true] { color: var(--accent-bright) }
+#panel #pin[aria-pressed=true] svg { fill: currentColor }
+#panel #opacityToggle { border-radius: 0 8px 8px 0; width: 26px; position: relative }
+#panel #opacityToggle::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 16px;
+  width: 1px;
+  background: #ffffff30;
+}
+#panel #opacityToggle svg { width: 15px; height: 15px }
+#panel #opacityToggle[aria-expanded=true] { background: #414b57; color: white }
+#panel #opacityToggle[aria-expanded=true] svg { transform: rotate(180deg) }
+#panel[data-mode="rail"] .line .actions { gap: 0 }
+#panel[data-mode="rail"] .window-controls { margin-right: 0 }
+#panel[data-mode="rail"] .line :is(#mini, #pin) { width: 29px; border-radius: 8px }
+
+#opacityControl {
+  position: fixed;
+  inset: 58px auto auto clamp(8px, 100vw - 326px, 38px);
+  margin: 0;
+  width: min(258px, 100vw - 16px);
+  padding: 12px 14px 14px 16px;
+  background: var(--panel-active);
+  color: white;
+  border-radius: 13px;
+  border: 1px solid #505b66;
+  box-shadow: 0 8px 24px #0f141b66, 0 1px 5px #0f141b44;
+  font-size: 14px;
+}
+#opacityControl label { font-weight: 500 }
+#opacityControl .icon { width: 28px; height: 28px }
+#opacityControl .icon svg { width: 16px; height: 16px }
+.opacity-value, .opacity-track { display: flex; align-items: center; gap: 7px }
+.opacity-value { margin-right: -4px; color: var(--accent-bright); font-weight: 600 }
+.opacity-track { font-size: 12px; color: var(--panel-text); gap: 11px; margin-top: 8px }
+#opacityRange {
+  appearance: none;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  height: 26px;
+  border: 0;
+  background:
+    linear-gradient(var(--accent-bright), var(--accent-bright)) left center no-repeat,
+    linear-gradient(var(--field-border), var(--field-border)) left center no-repeat;
+}
+#opacityRange::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--accent-bright);
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--panel-active), 0 0 0 4px #ffa65a50;
+}
+.window-warning {
+  position: fixed;
+  inset: auto auto 100px 8px;
+  width: min(348px, 100vw - 16px);
+  background: var(--error-bg);
+  color: var(--error);
+  font-size: 13px;
+  border-radius: 8px;
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+.window-warning button { text-decoration: underline }
